@@ -33,8 +33,6 @@
     if (window.ledsimInstall.onChange) window.ledsimInstall.onChange();
   });
 </script>
-<!-- LED 점등 사양 시트 (공통 파일: 스타일·시트·[LED] 버튼을 스스로 넣는다) -->
-<script src="./led-spec.js" defer></script>
 <style>
   /* 삼성 인터넷의 "웹 페이지 다크 모드"는 color-scheme 선언만으로는 색 변환을 멈추지 않고,
      페이지에 prefers-color-scheme: dark 규칙(자체 다크 테마)이 있을 때만 페이지 색을 그대로 쓴다.
@@ -202,14 +200,6 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-  }
-
-  /* 오른쪽 버튼 그룹: [LED](led-spec.js가 mount 자리를 바꿈) + 정격 칩. 정격 칩은 오른쪽 끝 유지 */
-  .topbar__actions {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    flex: 0 0 auto;
   }
 
   .rated-chip {
@@ -1115,19 +1105,15 @@
     <!-- A. 상단 바 -->
     <header class="topbar">
       <h1 class="topbar__title">반한시 특성</h1>
-      <div class="topbar__actions">
-        <!-- LED 점등 사양 버튼 자리 (led-spec.js가 [LED] 버튼으로 바꾼다. docs/design/led-spec.md) -->
-        <span data-led-spec-mount></span>
-        <button type="button" class="rated-chip tap" id="ratedChip" aria-haspopup="dialog" aria-label="정격 전류 1.00 암페어, 변경">
-          <span class="rated-chip__face">
-            <span class="rated-chip__label">정격</span>
-            <span class="rated-chip__value" id="ratedChipValue">1.00 A</span>
-            <svg class="rated-chip__icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-              <path d="M11.3 2.3a1 1 0 0 1 1.4 0l1 1a1 1 0 0 1 0 1.4L6 12.4 3 13l.6-3z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" />
-            </svg>
-          </span>
-        </button>
-      </div>
+      <button type="button" class="rated-chip tap" id="ratedChip" aria-haspopup="dialog" aria-label="정격 전류 1.00 암페어, 변경">
+        <span class="rated-chip__face">
+          <span class="rated-chip__label">정격</span>
+          <span class="rated-chip__value" id="ratedChipValue">1.00 A</span>
+          <svg class="rated-chip__icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+            <path d="M11.3 2.3a1 1 0 0 1 1.4 0l1 1a1 1 0 0 1 0 1.4L6 12.4 3 13l.6-3z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" />
+          </svg>
+        </span>
+      </button>
     </header>
 
     <main class="layout">
@@ -1277,7 +1263,7 @@
           </svg>
         </button>
       </div>
-      <ol class="guide" role="list" id="guideIos">
+      <ol class="guide" id="guideIos">
         <li class="guide__step">
           <span class="guide__num" aria-hidden="true">1</span>
           <span class="guide__icon" aria-hidden="true">
@@ -1304,7 +1290,7 @@
           <span class="guide__text">오른쪽 위의 <b>추가</b>를 누르세요</span>
         </li>
       </ol>
-      <ol class="guide" role="list" id="guideMenu" hidden>
+      <ol class="guide" id="guideMenu" hidden>
         <li class="guide__step">
           <span class="guide__num" aria-hidden="true">1</span>
           <span class="guide__icon" aria-hidden="true">
@@ -1325,7 +1311,7 @@
           <span class="guide__text"><b>앱 설치</b> 또는 <b>홈 화면에 추가</b>를 누르세요</span>
         </li>
       </ol>
-      <ol class="guide" role="list" id="guideInapp" hidden>
+      <ol class="guide" id="guideInapp" hidden>
         <li class="guide__step">
           <span class="guide__num" aria-hidden="true">1</span>
           <span class="guide__icon" aria-hidden="true">
@@ -1926,7 +1912,7 @@
       return setRatioSteps(state.ratioSteps + dir);
     }
 
-    // 페이지 어디서든 ←/→ 키로 0.05씩. 시트(정격·설치 안내·LED 사양)가 열려 있거나 글자 입력 중이면 무시
+    // 페이지 어디서든 ←/→ 키로 0.05씩. 시트(정격·설치 안내)가 열려 있거나 글자 입력 중이면 무시
     document.addEventListener('keydown', (e) => {
       if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
       if (e.altKey || e.ctrlKey || e.metaKey) return;
@@ -2108,35 +2094,6 @@
       if (e.target === chartWrap) endDragFor(e);
     });
 
-    // ===== 시트 뒤로가기 처리 (docs/design/led-spec.md 6.2, 13절 확정 3) =====
-    // led-spec.js가 만드는 공통 도우미(window.ledsimSheetHistory)를 LED 시트와 함께 쓴다.
-    // 같은 도우미 하나가 모든 시트의 history 기록을 관리해야 시트를 잇달아 열고 닫아도 기록이 꼬이지 않는다.
-    // 열 때(사용자 조작 시점)에 찾으므로 스크립트 로드 순서와 관계없다. led-spec.js를 못 불러왔으면 뒤로가기 처리 없이 시트만 동작한다.
-    function sheetOpened(dialog, name) {
-      const helper = window.ledsimSheetHistory;
-      if (helper && typeof helper.opened === 'function') helper.opened(dialog, name);
-    }
-
-    // 배경(backdrop) 탭 판정: 누른 곳과 뗀 곳이 모두 시트 상자 밖이면 닫는다.
-    // dialog 자체가 스크롤 영역이라 PC에서 스크롤바를 누르면 target이 dialog가 되므로 좌표로 판정한다.
-    // 키보드로 만든 click(좌표 0,0)은 target이 버튼이므로 제외된다.
-    function isOutsideSheet(dialog, e) {
-      if (e.target !== dialog) return false;
-      const r = dialog.getBoundingClientRect();
-      return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
-    }
-
-    function bindBackdropClose(dialog, onClose) {
-      let pressOutside = false;
-      dialog.addEventListener('pointerdown', (e) => {
-        pressOutside = isOutsideSheet(dialog, e);
-      });
-      dialog.addEventListener('click', (e) => {
-        if (pressOutside && isOutsideSheet(dialog, e)) onClose();
-        pressOutside = false;
-      });
-    }
-
     // ===== 정격 전류 하단 시트 =====
 
     function presetLabel(a) {
@@ -2269,7 +2226,6 @@
       syncIbInput();
       renderSheetControls();
       sheet.showModal();
-      sheetOpened(sheet, 'rated');
     }
 
     function closeSheet() {
@@ -2281,7 +2237,14 @@
     $('sheetDone').addEventListener('click', closeSheet);
 
     // 배경(backdrop) 탭으로 닫기. 시트 안에서 눌러 밖에서 뗀 경우는 제외
-    bindBackdropClose(sheet, closeSheet);
+    let sheetPressTarget = null;
+    sheet.addEventListener('pointerdown', (e) => {
+      sheetPressTarget = e.target;
+    });
+    sheet.addEventListener('click', (e) => {
+      if (e.target === sheet && sheetPressTarget === sheet) closeSheet();
+      sheetPressTarget = null;
+    });
 
     // 닫힐 때(완료/✕/배경/Esc) 입력란이 무효면 마지막 유효값으로 되돌린다
     sheet.addEventListener('close', () => {
@@ -2375,7 +2338,6 @@
       $('guideMenu').hidden = kind !== 'menu';
       $('guideInapp').hidden = kind !== 'inapp';
       installSheet.showModal();
-      sheetOpened(installSheet, 'install');
     }
 
     if (inApp) {
@@ -2417,7 +2379,14 @@
 
     $('installSheetClose').addEventListener('click', () => installSheet.close());
     $('installSheetDone').addEventListener('click', () => installSheet.close());
-    bindBackdropClose(installSheet, () => installSheet.close());
+    let installSheetPressTarget = null;
+    installSheet.addEventListener('pointerdown', (e) => {
+      installSheetPressTarget = e.target;
+    });
+    installSheet.addEventListener('click', (e) => {
+      if (e.target === installSheet && installSheetPressTarget === installSheet) installSheet.close();
+      installSheetPressTarget = null;
+    });
 
     install.onChange = updateInstallBar;
     if (standaloneQuery.addEventListener) standaloneQuery.addEventListener('change', updateInstallBar);
