@@ -7,7 +7,7 @@
   "start_url": "./thermal.html",
   "scope": "./",
   "display": "standalone",
-  "orientation": "any",
+  "orientation": "portrait",
   "background_color": "#1b1f24",
   "theme_color": "#1b1f24",
   "icons": [

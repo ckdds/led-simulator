@@ -5,7 +5,7 @@
 //   (아이콘·manifest는 cache-first라 이 파일들을 바꿀 때도 CACHE_VERSION을 올려야 새 파일이 반영된다.
 //    sw.js 자체는 브라우저가 바이트 비교로 갱신을 감지한다.)
 
-const CACHE_VERSION = 'v2';
+const CACHE_VERSION = 'v3';
 // 같은 출처(예: user.github.io)에 여러 배포본이 있어도 섞이지 않게 캐시 이름에 등록 범위(scope)를 넣는다.
 // 이전 버전 정리도 자기 scope 접두어가 붙은 캐시만 대상으로 한다.
 const CACHE_PREFIX = `ledsim-thermal|${self.registration.scope}|`;

@@ -40,11 +40,6 @@
     --accent-soft: rgba(77, 163, 255, 0.16);
     --accent-halo: rgba(77, 163, 255, 0.25);
 
-    /* 부하율 조작부 강조색 (확정 8-5: Cold 파랑과 분리한 흰색/회색 계열) */
-    --control: #e8ecf1;
-    --control-fill: #9aa4b2;
-    --control-halo: rgba(232, 236, 241, 0.22);
-
     /* 글자 */
     --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR",
             "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
@@ -73,21 +68,26 @@
     /* 크기 */
     --tap-min: 44px;
     --topbar-h: 56px;
-    --stepper-btn: 56px;
     --result-row-h: 64px;
-    --slider-track: 8px;
-    --slider-thumb: 28px;
     --content-max: 560px;
 
     /* 움직임 */
     --dur-press: 80ms;
     --dur-sheet: 200ms;
 
-    /* 반응형에서 바뀌는 값 */
+    /* 화면 높이에 따라 바뀌는 값 (한 화면에 모두 보이도록 작은 화면에서 줄인다) */
+    --layout-gap: 12px;
     --result-num: var(--fs-num);
+    --result-num-lh: 36px;
+    --result-minsec: 15px;
+    --result-minsec-lh: 20px;
     --result-label-col: 88px;
-    --stepper-num: var(--fs-num);
-    --dock-pad-y: 12px;
+    --result-pad-y: 12px;
+    --result-head-gap: 8px;
+    --result-rows-gap: 8px;
+    --graph-pad: 12px;
+    --graph-caption-lh: 24px;
+    --legend-gap: 8px;
   }
 
   /* ===== 기본 ===== */
@@ -101,10 +101,13 @@
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
     background: var(--bg);
+    /* 한 화면 고정이므로 당겨서 새로고침·화면 튕김을 막는다 */
+    overscroll-behavior: none;
   }
 
   body {
     margin: 0;
+    overscroll-behavior: none;
     background: var(--bg);
     color: var(--text);
     font-family: var(--font);
@@ -134,16 +137,16 @@
     cursor: pointer;
   }
 
-  /* ===== 페이지 ===== */
+  /* ===== 페이지: 화면 높이에 딱 맞춘다 (세로·가로 스크롤 없음) ===== */
   .page {
     display: flex;
     flex-direction: column;
     width: 100%;
     max-width: calc(var(--content-max) + 2 * var(--page-pad));
-    min-height: 100vh;
-    min-height: 100dvh;
+    height: 100vh;
+    height: 100dvh;
     margin: 0 auto;
-    padding: 0 var(--page-pad);
+    padding: 0 var(--page-pad) max(var(--page-pad), env(safe-area-inset-bottom, 0px));
   }
 
   /* ===== A. 상단 바 ===== */
@@ -214,14 +217,15 @@
     color: var(--text-sub);
   }
 
-  /* ===== 본문 배치 ===== */
+  /* ===== 본문 배치: 결과 카드(고정 높이) + 그래프 카드(남는 높이 전부) ===== */
   .layout {
     display: flex;
     flex-direction: column;
-    flex: 1 0 auto;
-    gap: var(--space-3);
-    padding-top: var(--space-2);
+    flex: 1 1 auto;
+    min-height: 0;
     min-width: 0;
+    gap: var(--layout-gap);
+    padding-top: var(--space-2);
   }
 
   .card {
@@ -233,7 +237,8 @@
 
   /* ===== B. 결과 카드 ===== */
   .result {
-    padding: var(--space-3) var(--space-4);
+    flex: 0 0 auto;
+    padding: var(--result-pad-y) var(--space-4);
   }
 
   .result__head {
@@ -242,9 +247,8 @@
     align-items: baseline;
     flex-wrap: wrap;
     gap: 4px 8px;
-    min-height: 28px;
-    padding-bottom: var(--space-2);
-    margin-bottom: var(--space-2);
+    padding-bottom: var(--result-head-gap);
+    margin-bottom: var(--result-head-gap);
     border-bottom: 1px solid var(--border);
   }
 
@@ -271,7 +275,7 @@
   .result__rows {
     display: flex;
     flex-direction: column;
-    gap: var(--space-2);
+    gap: var(--result-rows-gap);
   }
 
   .result-row {
@@ -316,11 +320,6 @@
     color: var(--row-color);
   }
 
-  .result-row__sub {
-    font-size: var(--fs-sm);
-    color: var(--text-sub);
-  }
-
   .result-row__value {
     display: flex;
     flex-direction: column;
@@ -330,7 +329,7 @@
   }
 
   .result-row__main {
-    line-height: 36px;
+    line-height: var(--result-num-lh);
     white-space: nowrap;
   }
 
@@ -347,8 +346,8 @@
   }
 
   .result-row__minsec {
-    font-size: 15px;
-    line-height: 20px;
+    font-size: var(--result-minsec);
+    line-height: var(--result-minsec-lh);
     color: var(--text-sub);
   }
 
@@ -378,31 +377,55 @@
     background: var(--hot);
   }
 
-  /* ===== C. 그래프 카드 ===== */
+  /* ===== C. 그래프 카드: 남는 높이를 채운다 ===== */
   .graph {
-    padding: var(--space-3);
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: var(--graph-pad);
   }
 
   .graph__caption {
+    flex: 0 0 auto;
     margin: 0;
     font-size: var(--fs-sm);
     font-weight: 600;
-    line-height: 24px;
+    line-height: var(--graph-caption-lh);
     color: var(--text);
   }
 
-  .chart {
-    display: block;
-    width: 100%;
-    height: auto;
-    aspect-ratio: 344 / 256;
-    /* 세로 스크롤·두 손가락 확대는 브라우저에 맡기고 가로 드래그만 부하율 지정에 쓴다 */
-    touch-action: pan-y pinch-zoom;
+  /* 그래프 조작 영역 (role="slider"). 탭·드래그로 부하율 지정 */
+  .chart-wrap {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 140px;
+    border-radius: var(--radius-sm);
+    /* 페이지 스크롤이 없으므로 그래프 위 터치는 모두 부하율 조작에 쓴다 */
+    touch-action: none;
     -webkit-user-select: none;
     user-select: none;
     -webkit-touch-callout: none;
     -webkit-tap-highlight-color: transparent;
     cursor: crosshair;
+  }
+
+  .chart-wrap:focus {
+    outline: none;
+  }
+
+  .chart-wrap:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  /* viewBox 높이는 JS가 남는 높이에 맞춰 바꾼다 (폭 344 단위 고정 → 눈금 글자 크기 유지) */
+  .chart {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
   }
 
   .chart text {
@@ -486,12 +509,14 @@
 
   .legend {
     display: flex;
+    flex: 0 0 auto;
     flex-wrap: wrap;
     gap: 4px 16px;
-    margin: var(--space-2) 0 0;
+    margin: var(--legend-gap) 0 0;
     padding: 0;
     list-style: none;
     font-size: var(--fs-sm);
+    line-height: 20px;
     color: var(--text-sub);
   }
 
@@ -522,7 +547,7 @@
     background: repeating-linear-gradient(-45deg, var(--border-strong) 0 2px, transparent 2px 6px);
   }
 
-  /* ===== D. 계산식 ===== */
+  /* ===== D. 계산식 (현재 hidden) ===== */
   .formula {
     min-width: 0;
     background: var(--surface);
@@ -617,39 +642,19 @@
     color: var(--text-sub);
   }
 
-  /* ===== E. 부하율 조작부 dock ===== */
-  .dock {
-    position: sticky;
-    bottom: 0;
-    z-index: 10;
-    flex: 0 0 auto;
-    margin: auto calc(-1 * var(--page-pad)) 0;
-    padding: var(--dock-pad-y) var(--space-4) max(var(--dock-pad-y), env(safe-area-inset-bottom, 0px));
-    background: var(--surface);
-    border-top: 1px solid var(--border-strong);
-    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-    box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.4);
-  }
-
-  .stepper {
-    display: grid;
-    grid-template-columns: var(--stepper-btn) minmax(0, 1fr) var(--stepper-btn);
-    gap: var(--space-3);
-    align-items: center;
-  }
-
+  /* ===== 버튼 (정격 시트의 스텝 버튼) ===== */
   .step-btn {
     display: grid;
     place-items: center;
-    width: var(--stepper-btn);
-    height: var(--stepper-btn);
+    width: auto;
+    height: 48px;
     padding: 0;
     background: var(--surface-2);
     border: 1px solid var(--border-strong);
     border-radius: var(--radius-md);
     color: var(--text);
-    font-size: 28px;
-    font-weight: 500;
+    font-size: var(--fs-md);
+    font-weight: 600;
     line-height: 1;
     transition: transform var(--dur-press), background-color var(--dur-press);
   }
@@ -663,141 +668,6 @@
   .step-btn:disabled {
     opacity: 0.35;
     cursor: default;
-  }
-
-  .stepper__value {
-    min-width: 0;
-    text-align: center;
-  }
-
-  .stepper__main {
-    display: block;
-    line-height: 34px;
-    white-space: nowrap;
-  }
-
-  .stepper__num {
-    font-size: var(--stepper-num);
-    font-weight: 700;
-    color: var(--text);
-  }
-
-  .stepper__unit {
-    font-size: var(--fs-lg);
-    font-weight: 500;
-    color: var(--text-sub);
-  }
-
-  .stepper__sub {
-    display: block;
-    font-size: var(--fs-sm);
-    line-height: 18px;
-    color: var(--text-sub);
-  }
-
-  /* 로그 슬라이더: 내부 값은 트랙 위치(0~1000), 부하율은 JS에서 환산 */
-  .load-slider {
-    --p: 0;
-    --fill-pos: calc(var(--slider-thumb) / 2 + (100% - var(--slider-thumb)) * var(--p));
-    display: block;
-    width: 100%;
-    height: var(--tap-min);
-    margin: var(--space-2) 0 0;
-    padding: 0;
-    background: transparent;
-    -webkit-appearance: none;
-    appearance: none;
-    /* 슬라이더 위에서는 드래그가 페이지 스크롤로 넘어가지 않게 한다 */
-    touch-action: none;
-    -webkit-tap-highlight-color: transparent;
-    cursor: pointer;
-  }
-
-  .load-slider:focus-visible {
-    outline: none;
-  }
-
-  .load-slider::-webkit-slider-runnable-track {
-    height: var(--slider-track);
-    border-radius: 4px;
-    background: linear-gradient(to right,
-      var(--control-fill) 0, var(--control-fill) var(--fill-pos),
-      var(--border-strong) var(--fill-pos), var(--border-strong) 100%);
-  }
-
-  .load-slider::-webkit-slider-thumb {
-    -webkit-appearance: none;
-    appearance: none;
-    box-sizing: border-box;
-    width: var(--slider-thumb);
-    height: var(--slider-thumb);
-    margin-top: calc((var(--slider-track) - var(--slider-thumb)) / 2);
-    border-radius: 50%;
-    background: var(--control);
-    border: 3px solid var(--control-fill);
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
-  }
-
-  .load-slider:active::-webkit-slider-thumb {
-    box-shadow: 0 0 0 8px var(--control-halo), 0 1px 4px rgba(0, 0, 0, 0.5);
-  }
-
-  .load-slider:focus-visible::-webkit-slider-thumb {
-    box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent);
-  }
-
-  .load-slider::-moz-range-track {
-    height: var(--slider-track);
-    border-radius: 4px;
-    background: var(--border-strong);
-  }
-
-  .load-slider::-moz-range-progress {
-    height: var(--slider-track);
-    border-radius: 4px;
-    background: var(--control-fill);
-  }
-
-  .load-slider::-moz-range-thumb {
-    box-sizing: border-box;
-    width: var(--slider-thumb);
-    height: var(--slider-thumb);
-    border-radius: 50%;
-    background: var(--control);
-    border: 3px solid var(--control-fill);
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
-  }
-
-  .load-slider:active::-moz-range-thumb {
-    box-shadow: 0 0 0 8px var(--control-halo), 0 1px 4px rgba(0, 0, 0, 0.5);
-  }
-
-  .load-slider:focus-visible::-moz-range-thumb {
-    box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent);
-  }
-
-  .load-slider::-moz-focus-outer {
-    border: 0;
-  }
-
-  .dock__scale {
-    display: flex;
-    justify-content: space-between;
-    gap: var(--space-2);
-    margin-top: 2px;
-    font-size: var(--fs-sm);
-    line-height: 18px;
-    color: var(--text-sub);
-  }
-
-  .dock__hint {
-    display: none;
-  }
-
-  @media (hover: hover) and (pointer: fine) {
-    .dock__hint {
-      display: inline;
-    }
   }
 
   /* ===== 정격 전류 하단 시트 ===== */
@@ -953,13 +823,6 @@
     margin-top: var(--space-3);
   }
 
-  .sheet__steps .step-btn {
-    width: auto;
-    height: 48px;
-    font-size: var(--fs-md);
-    font-weight: 600;
-  }
-
   .sheet__label {
     margin: var(--space-4) 0 var(--space-2);
     font-size: var(--fs-sm);
@@ -999,12 +862,6 @@
     content: "✓ ";
   }
 
-  .sheet__note {
-    margin: var(--space-4) 0 0;
-    font-size: var(--fs-sm);
-    color: var(--text-sub);
-  }
-
   .sheet__done {
     display: block;
     width: 100%;
@@ -1022,14 +879,17 @@
     background: var(--accent-pressed);
   }
 
-  /* ===== 반응형 (5절) ===== */
+  /* ===== 휴대폰 가로 안내 (기본은 숨김) ===== */
+  .rotate-notice {
+    display: none;
+  }
+
+  /* ===== 반응형 ===== */
   @media (max-width: 359px) {
     :root {
       --page-pad: 8px;
       --result-num: var(--fs-num-compact);
       --result-label-col: 72px;
-      --stepper-btn: 48px;
-      --stepper-num: var(--fs-num-compact);
     }
 
     .result-row__unit {
@@ -1041,11 +901,44 @@
     }
   }
 
-  @media (max-height: 639px) and (orientation: portrait) {
+  /* 낮은 화면: 결과 카드를 줄여 그래프 높이를 확보한다 */
+  @media (max-height: 699px) {
     :root {
-      --result-row-h: 56px;
+      --result-row-h: 52px;
       --result-num: var(--fs-num-compact);
-      --dock-pad-y: 8px;
+      --result-num-lh: 32px;
+      --result-minsec: var(--fs-sm);
+      --result-minsec-lh: 18px;
+      --result-rows-gap: 4px;
+      --layout-gap: 8px;
+    }
+  }
+
+  /* 아주 낮은 화면(예: iPhone SE Safari 375×553) */
+  @media (max-height: 599px) {
+    :root {
+      --topbar-h: 48px;
+      --result-row-h: 44px;
+      --result-num: 24px;
+      --result-num-lh: 28px;
+      --result-minsec-lh: 16px;
+      --result-pad-y: 8px;
+      --result-head-gap: 4px;
+      --graph-pad: 8px;
+      --graph-caption-lh: 20px;
+      --legend-gap: 4px;
+    }
+
+    .result__amps {
+      font-size: var(--fs-lg);
+    }
+
+    .result-row__unit {
+      font-size: var(--fs-md);
+    }
+
+    .result-row--off .result-row__num {
+      font-size: var(--fs-xl);
     }
   }
 
@@ -1053,150 +946,48 @@
     :root {
       --page-pad: 24px;
     }
-
-    .dock {
-      bottom: 12px;
-      margin: auto 0 12px;
-      border: 1px solid var(--border-strong);
-      border-radius: var(--radius-lg);
-    }
   }
 
-  @media (min-width: 960px) {
-    .page {
-      max-width: 1000px;
-    }
-
-    .layout {
-      display: grid;
-      grid-template-columns: 360px minmax(0, 600px);
-      grid-template-rows: auto auto 1fr;
-      grid-template-areas:
-        "result graph"
-        "dock graph"
-        "formula graph";
-      justify-content: center;
-      align-items: start;
-      gap: 12px 24px;
-      padding-bottom: 24px;
-    }
-
-    .result { grid-area: result; }
-    .graph { grid-area: graph; }
-    .formula { grid-area: formula; }
-
-    .dock {
-      grid-area: dock;
-      position: static;
-      margin: 0;
-      box-shadow: none;
-    }
-  }
-
-  /* 가로 모드(휴대폰): 왼쪽 = 결과 + 조작부, 오른쪽 = 그래프.
-     높이 340px(주소창 제외)에서도 결과와 조작부가 스크롤 없이 보이도록 여백·글자를 줄인다. */
+  /* 휴대폰 가로: 본문 대신 "세로로 돌려 주세요" 안내 (PC·태블릿은 높이 500px 초과라 해당 없음) */
   @media (orientation: landscape) and (max-height: 500px) {
-    :root {
-      --topbar-h: 44px;
-      --result-row-h: 44px;
-      --result-num: 24px;
-      --stepper-btn: 44px;
-      --stepper-num: 24px;
-    }
-
     .page {
-      max-width: none;
-      padding-left: max(12px, env(safe-area-inset-left, 0px));
-      padding-right: max(12px, env(safe-area-inset-right, 0px));
+      display: none;
     }
 
-    .layout {
-      display: grid;
-      grid-template-columns: minmax(300px, 1fr) minmax(0, 1.2fr);
-      grid-template-rows: auto auto 1fr;
-      grid-template-areas:
-        "result graph"
-        "dock graph"
-        "formula graph";
-      align-items: start;
-      gap: 8px 12px;
-      padding-top: 0;
-      padding-bottom: max(8px, env(safe-area-inset-bottom, 0px));
+    .sheet[open],
+    .sheet::backdrop {
+      display: none;
     }
 
-    .result {
-      grid-area: result;
-      padding: 8px 12px;
+    .rotate-notice {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 20px;
+      padding: max(16px, env(safe-area-inset-top, 0px)) max(24px, env(safe-area-inset-right, 0px))
+               max(16px, env(safe-area-inset-bottom, 0px)) max(24px, env(safe-area-inset-left, 0px));
+      background: var(--bg);
+      color: var(--text);
+      text-align: center;
     }
 
-    .result__head {
-      min-height: 0;
-      padding-bottom: 4px;
-      margin-bottom: 4px;
+    .rotate-notice__icon {
+      width: 88px;
+      height: 88px;
+      color: var(--text-sub);
     }
 
-    .result__amps {
-      font-size: var(--fs-lg);
+    .rotate-notice__arrow {
+      color: var(--accent);
     }
 
-    .result__rows {
-      gap: 4px;
-    }
-
-    .result-row__main {
-      line-height: 28px;
-    }
-
-    .result-row__unit {
-      font-size: var(--fs-md);
-    }
-
-    .result-row__minsec {
-      font-size: var(--fs-sm);
-      line-height: 16px;
-    }
-
-    .result-row--off .result-row__num {
-      font-size: var(--fs-xl);
-    }
-
-    .formula { grid-area: formula; }
-
-    .graph {
-      grid-area: graph;
-      padding: 8px 12px;
-    }
-
-    /* 상단 바·캡션·범례(2줄까지)·패딩을 뺀 높이에 맞춰 그래프를 줄인다 (비율 유지, 남는 폭은 여백) */
-    .chart {
-      max-height: calc(100vh - 140px);
-      max-height: calc(100dvh - 140px);
-    }
-
-    .legend {
-      margin-top: 4px;
-    }
-
-    .dock {
-      grid-area: dock;
-      position: static;
+    .rotate-notice__text {
       margin: 0;
-      padding: 8px 12px;
-      border: 1px solid var(--border-strong);
-      border-radius: var(--radius-lg);
-      box-shadow: none;
-    }
-
-    .stepper__main {
-      line-height: 28px;
-    }
-
-    .stepper__sub {
-      line-height: 16px;
-    }
-
-    .load-slider {
-      margin-top: 4px;
+      font-size: var(--fs-alt);
+      font-weight: 700;
     }
   }
 
@@ -1244,7 +1035,6 @@
           <div class="result-row result-row--cold" id="coldRow">
             <div class="result-row__label">
               <span class="result-row__name"><span class="marker marker--cold" aria-hidden="true"></span>Cold</span>
-              <span class="result-row__sub">냉간</span>
             </div>
             <div class="result-row__value">
               <span class="result-row__main"><span class="result-row__num" id="coldNum">-</span><span class="result-row__unit"> s</span></span>
@@ -1254,7 +1044,6 @@
           <div class="result-row result-row--hot" id="hotRow">
             <div class="result-row__label">
               <span class="result-row__name"><span class="marker marker--hot" aria-hidden="true"></span>Hot</span>
-              <span class="result-row__sub">열간</span>
             </div>
             <div class="result-row__value">
               <span class="result-row__main"><span class="result-row__num" id="hotNum">-</span><span class="result-row__unit"> s</span></span>
@@ -1264,40 +1053,42 @@
         </div>
       </section>
 
-      <!-- C. 그래프 카드 -->
+      <!-- C. 그래프 카드 (부하율 조작은 그래프에서만: 탭·드래그·키보드) -->
       <section class="card graph">
         <p class="graph__caption">동작 시간 [초]</p>
-        <svg class="chart" id="chart" viewBox="0 0 344 256" role="img" aria-labelledby="chartTitle">
-          <title id="chartTitle">반한시 특성 곡선</title>
-          <defs>
-            <clipPath id="plotClip">
-              <rect x="40" y="12" width="292" height="200" />
-            </clipPath>
-            <pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-              <line class="chart__hatch-line" x1="0" y1="0" x2="0" y2="6" />
-            </pattern>
-          </defs>
-          <rect class="chart__bg" x="40" y="12" width="292" height="200" />
-          <g id="gridLayer"></g>
-          <g id="noTripLayer"></g>
-          <g id="refLayer"></g>
-          <g clip-path="url(#plotClip)">
-            <path class="chart__curve chart__curve--cold" id="coldCurve" />
-            <path class="chart__curve chart__curve--hot" id="hotCurve" />
-          </g>
-          <g id="curveLabelLayer"></g>
-          <rect class="chart__frame" x="40" y="12" width="292" height="200" />
-          <g id="tickLayer"></g>
-          <text class="chart__axis-title" x="186" y="248" text-anchor="middle">부하율 I/I<tspan font-size="10" dy="3">B</tspan><tspan dy="-3"> [배]</tspan></text>
-          <!-- 커서·점은 클립 밖에 그려 1배·10배 끝에서도 잘리지 않게 한다 (x는 항상 플롯 범위 안) -->
-          <line class="chart__cursor" id="cursor" y1="12" y2="212" />
-          <circle class="chart__dot--cold" id="coldDot" r="6" />
-          <rect class="chart__dot--hot" id="hotDot" width="11" height="11" />
-          <g id="cursorTag" aria-hidden="true">
-            <rect class="chart__tag-box" id="cursorTagBox" y="186" height="20" rx="10" />
-            <text class="chart__tag-text" id="cursorTagText" y="196" dominant-baseline="central" text-anchor="middle"></text>
-          </g>
-        </svg>
+        <div class="chart-wrap" id="chartWrap" role="slider" tabindex="0" aria-label="부하율 (그래프)"
+             aria-valuemin="1" aria-valuemax="10" aria-valuenow="1.2" aria-valuetext="1.20배">
+          <svg class="chart" id="chart" viewBox="0 0 344 256" aria-hidden="true" focusable="false">
+            <defs>
+              <clipPath id="plotClip">
+                <rect id="plotClipRect" x="40" y="12" width="292" height="200" />
+              </clipPath>
+              <pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                <line class="chart__hatch-line" x1="0" y1="0" x2="0" y2="6" />
+              </pattern>
+            </defs>
+            <rect class="chart__bg" id="plotBg" x="40" y="12" width="292" height="200" />
+            <g id="gridLayer"></g>
+            <g id="noTripLayer"></g>
+            <g id="refLayer"></g>
+            <g clip-path="url(#plotClip)">
+              <path class="chart__curve chart__curve--cold" id="coldCurve" />
+              <path class="chart__curve chart__curve--hot" id="hotCurve" />
+            </g>
+            <g id="curveLabelLayer"></g>
+            <rect class="chart__frame" id="plotFrame" x="40" y="12" width="292" height="200" />
+            <g id="tickLayer"></g>
+            <text class="chart__axis-title" id="axisTitle" x="186" y="248" text-anchor="middle">부하율 I/I<tspan font-size="10" dy="3">B</tspan><tspan dy="-3"> [배]</tspan></text>
+            <!-- 커서·점은 클립 밖에 그려 1배·10배 끝에서도 잘리지 않게 한다 (x는 항상 플롯 범위 안) -->
+            <line class="chart__cursor" id="cursor" y1="12" y2="212" />
+            <circle class="chart__dot--cold" id="coldDot" r="6" />
+            <rect class="chart__dot--hot" id="hotDot" width="11" height="11" />
+            <g id="cursorTag">
+              <rect class="chart__tag-box" id="cursorTagBox" y="186" height="20" rx="10" />
+              <text class="chart__tag-text" id="cursorTagText" y="196" dominant-baseline="central" text-anchor="middle"></text>
+            </g>
+          </svg>
+        </div>
         <ul class="legend">
           <li class="legend__item"><span class="marker marker--cold" aria-hidden="true"></span>Cold<span class="legend__line legend__line--cold" aria-hidden="true"></span></li>
           <li class="legend__item"><span class="marker marker--hot" aria-hidden="true"></span>Hot<span class="legend__line legend__line--hot" aria-hidden="true"></span></li>
@@ -1305,12 +1096,12 @@
         </ul>
       </section>
 
-      <!-- D. 계산식 -->
-      <details class="formula">
+      <!-- D. 계산식 (사용자 요청으로 숨김. 다시 보이려면 hidden 속성만 지우면 됨) -->
+      <details class="formula" hidden>
         <summary class="formula__summary tap">계산식 보기</summary>
         <div class="formula__body">
           <div class="formula__item">
-            <span class="formula__name formula__name--cold"><span class="marker marker--cold" aria-hidden="true"></span>Cold (냉간)</span>
+            <span class="formula__name formula__name--cold"><span class="marker marker--cold" aria-hidden="true"></span>Cold</span>
             <div class="formula__eq">
               <span><i>t</i> = <i>τ</i> ln</span>
               <span class="frac">
@@ -1321,7 +1112,7 @@
             </div>
           </div>
           <div class="formula__item">
-            <span class="formula__name formula__name--hot"><span class="marker marker--hot" aria-hidden="true"></span>Hot (열간)</span>
+            <span class="formula__name formula__name--hot"><span class="marker marker--hot" aria-hidden="true"></span>Hot</span>
             <div class="formula__eq">
               <span><i>t</i> = <i>τ</i> ln</span>
               <span class="frac">
@@ -1335,25 +1126,20 @@
           <p class="formula__param"><i>I</i> ≤ <i>k</i>·<i>I<sub>B</sub></i>(부하율 1.1배 이하)이면 동작 안 함</p>
         </div>
       </details>
-
-      <!-- E. 부하율 조작부 (하단 고정) -->
-      <section class="dock" aria-label="부하율 조절">
-        <div class="stepper">
-          <button type="button" class="step-btn tap" id="ratioDown" aria-label="부하율 0.05 감소">−</button>
-          <div class="stepper__value">
-            <span class="stepper__main"><span class="stepper__num" id="ratioNum">1.20</span><span class="stepper__unit"> 배</span></span>
-            <span class="stepper__sub" id="ratioSub">부하율 · 120%</span>
-          </div>
-          <button type="button" class="step-btn tap" id="ratioUp" aria-label="부하율 0.05 증가">+</button>
-        </div>
-        <input type="range" class="load-slider" id="slider" min="0" max="1000" step="1" value="79" aria-label="부하율" />
-        <div class="dock__scale" aria-hidden="true">
-          <span>1.0</span>
-          <span class="dock__hint">← → 키로 0.05씩</span>
-          <span>10.0</span>
-        </div>
-      </section>
     </main>
+  </div>
+
+  <!-- 휴대폰 가로 상태 안내 (CSS로만 표시) -->
+  <div class="rotate-notice">
+    <svg class="rotate-notice__icon" viewBox="0 0 88 88" aria-hidden="true" focusable="false">
+      <rect x="30" y="14" width="28" height="48" rx="5" fill="none" stroke="currentColor" stroke-width="3" />
+      <line x1="40" y1="55" x2="48" y2="55" stroke="currentColor" stroke-width="3" stroke-linecap="round" />
+      <g class="rotate-notice__arrow" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M18 64a30 30 0 0 0 46 10" />
+        <path d="M58 70l7 4-3 7" />
+      </g>
+    </svg>
+    <p class="rotate-notice__text">세로로 돌려서 사용해 주세요</p>
   </div>
 
   <!-- 정격 전류 하단 시트 -->
@@ -1382,7 +1168,6 @@
       </div>
       <p class="sheet__label" id="presetLabel">자주 쓰는 값</p>
       <div class="presets" id="presets" role="group" aria-labelledby="presetLabel"></div>
-      <p class="sheet__note">동작 시간은 부하율에만 따라 정해집니다. 정격 전류는 인가 전류(A) 환산에만 쓰입니다.</p>
       <button type="button" class="sheet__done tap" id="sheetDone">완료</button>
     </div>
   </dialog>
@@ -1395,8 +1180,13 @@
     // 사용자가 입력한 정격 전류는 "인가 전류 = 부하율 × 정격 전류" 표시에만 쓴다.
     const PARAMS = { tau: 292.4922, k: 1.1, ib: 1, ip: 1 };
 
-    // 플롯 영역(viewBox 0 0 344 256 기준)과 로그 축 범위: X 1~10배, Y 0.1~1000초
+    // 플롯 영역(viewBox 기준)과 로그 축 범위: X 1~10배, Y 0.1~1000초
+    // viewBox 폭은 344로 고정하고, 높이는 그래프 카드의 남는 높이에 맞춰 바꾼다(PLOT.height만 변함).
+    const VIEW_W = 344;
     const PLOT = { left: 40, top: 12, width: 292, height: 200 };
+    const PLOT_BOTTOM_SPACE = 44; // 플롯 아래: X 눈금(16) + 축 제목(36) 자리
+    const VIEW_H_MIN = 180;       // 이보다 낮으면 viewBox를 더 줄이지 않고 그림 전체를 축소(비율 유지)
+    const VIEW_H_MAX = VIEW_W * 1.6;
     const X_MIN = 1, X_MAX = 10;
     const Y_MIN = 0.1, Y_MAX = 1000;
     const X_TICKS_LABELED = [1, 1.5, 2, 3, 5, 7, 10];
@@ -1412,8 +1202,7 @@
     const RATIO_STEPS_MIN = 20;
     const RATIO_STEPS_MAX = 200;
     const RATIO_STEPS_DEFAULT = 24;
-    // 로그 슬라이더의 트랙 위치 범위 (0 → 1배, 1000 → 10배)
-    const SLIDER_MAX = 1000;
+    const RATIO_PAGE_STEPS = 10; // PageUp/PageDown: 0.5배
 
     // 정격 전류는 0.01 A 단위 정수로 다룬다 (100 = 1.00 A)
     const IB_MIN = 30;
@@ -1424,12 +1213,11 @@
 
     const REPEAT_DELAY = 400;
     const REPEAT_INTERVAL = 80;
-    const DRAG_THRESHOLD = 8;
     const STORAGE_KEY = 'ledsim.thermal.v1';
 
     const $ = (id) => document.getElementById(id);
     const chart = $('chart');
-    const chartTitle = $('chartTitle');
+    const chartWrap = $('chartWrap');
     const coldCurve = $('coldCurve');
     const hotCurve = $('hotCurve');
     const cursor = $('cursor');
@@ -1437,11 +1225,6 @@
     const hotDot = $('hotDot');
     const cursorTagBox = $('cursorTagBox');
     const cursorTagText = $('cursorTagText');
-    const slider = $('slider');
-    const ratioDown = $('ratioDown');
-    const ratioUp = $('ratioUp');
-    const ratioNum = $('ratioNum');
-    const ratioSub = $('ratioSub');
     const appliedAmps = $('appliedAmps');
     const appliedBasis = $('appliedBasis');
     const coldRow = $('coldRow');
@@ -1506,19 +1289,6 @@
       return Math.round((ratioSteps * ibCenti) / RATIO_SCALE);
     }
 
-    // ===== 로그 슬라이더 매핑 =====
-
-    // 트랙 위치(0~1000) → 부하율 단계(0.05배 단위). ratio = 10^p 를 0.05로 반올림
-    function posToSteps(pos) {
-      const ratio = Math.pow(10, pos / SLIDER_MAX);
-      return clamp(Math.round(ratio * RATIO_SCALE), RATIO_STEPS_MIN, RATIO_STEPS_MAX);
-    }
-
-    // 부하율 단계 → 트랙 위치 (썸 위치 역산)
-    function stepsToPos(steps) {
-      return clamp(Math.round(Math.log10(steps / RATIO_SCALE) * SLIDER_MAX), 0, SLIDER_MAX);
-    }
-
     // ===== 상태 / 저장 =====
 
     function loadState() {
@@ -1580,12 +1350,24 @@
       return el;
     }
 
+    // 플롯 높이에 따라 달라지는 고정 요소(배경·테두리·클립·커서·태그·축 제목) 위치를 맞춘다
+    function placePlotFrame() {
+      const bottom = PLOT.top + PLOT.height;
+      for (const id of ['plotClipRect', 'plotBg', 'plotFrame']) $(id).setAttribute('height', PLOT.height);
+      cursor.setAttribute('y1', PLOT.top);
+      cursor.setAttribute('y2', bottom);
+      cursorTagBox.setAttribute('y', bottom - 26);
+      cursorTagText.setAttribute('y', bottom - 16);
+      $('axisTitle').setAttribute('y', bottom + 36);
+    }
+
     function drawStatic() {
       const grid = $('gridLayer');
       const ticks = $('tickLayer');
       const refs = $('refLayer');
       const noTrip = $('noTripLayer');
       const labels = $('curveLabelLayer');
+      for (const layer of [grid, ticks, refs, noTrip, labels]) layer.replaceChildren();
       const bottom = PLOT.top + PLOT.height;
       const right = PLOT.left + PLOT.width;
 
@@ -1650,6 +1432,24 @@
       hotCurve.setAttribute('d', buildPath(hotTime, PARAMS));
     }
 
+    // 그래프 영역의 실제 크기에 맞춰 viewBox 높이를 정하고 다시 그린다
+    let viewH = 0;
+
+    function layoutChart() {
+      const w = chartWrap.clientWidth;
+      const h = chartWrap.clientHeight;
+      if (!w || !h) return;
+      const nextH = Math.round(clamp((VIEW_W * h) / w, VIEW_H_MIN, VIEW_H_MAX));
+      if (nextH === viewH) return;
+      viewH = nextH;
+      PLOT.height = viewH - PLOT.top - PLOT_BOTTOM_SPACE;
+      chart.setAttribute('viewBox', `0 0 ${VIEW_W} ${viewH}`);
+      placePlotFrame();
+      drawStatic();
+      drawCurves();
+      render();
+    }
+
     // 점 표시: Cold는 원(cx/cy), Hot은 정사각형(x/y를 중심에 맞춤)
     function placeDot(dot, ratio, t) {
       const visible = Number.isFinite(t) && t >= Y_MIN && t <= Y_MAX;
@@ -1667,6 +1467,7 @@
       }
     }
 
+    // 커서 값 태그: 가로 중심은 커서, 플롯 좌우 끝을 넘지 않게 clamp
     function placeCursorTag(cx, text) {
       cursorTagText.textContent = text;
       let textWidth = 0;
@@ -1687,6 +1488,7 @@
     // ===== 화면 갱신 =====
 
     let renderQueued = false;
+    let drag = null;
 
     function requestRender() {
       if (renderQueued) return;
@@ -1703,9 +1505,8 @@
       const ratioText = ratio.toFixed(2);
       const ibText = formatCenti(state.ibCenti);
       const ampsText = formatCenti(appliedCenti(steps, state.ibCenti));
-      const tripping = Number.isFinite(cold);
 
-      // 결과 카드
+      // 결과 카드 (부하율은 머리줄 "N배 × 정격"으로 확인)
       appliedAmps.textContent = `${ampsText} A`;
       appliedBasis.textContent = `${ratioText}배 × ${ibText} A`;
       renderRow(coldRow, coldNum, coldSub, cold);
@@ -1719,26 +1520,13 @@
       placeDot(hotDot, ratio, hot);
       placeCursorTag(cx, `${ratioText}배 · ${ampsText} A`);
 
-      // 조작부
-      ratioNum.textContent = ratioText;
-      ratioSub.textContent = `부하율 · ${steps * 5}%`;
-      setDisabledKeepFocus(ratioDown, steps <= RATIO_STEPS_MIN, ratioUp);
-      setDisabledKeepFocus(ratioUp, steps >= RATIO_STEPS_MAX, ratioDown);
-      slider.style.setProperty('--p', Number(slider.value) / SLIDER_MAX);
-      slider.setAttribute('aria-valuetext', tripping
-        ? `${ratioText}배, 인가 ${ampsText} A, Cold ${cold.toFixed(1)}초, Hot ${hot.toFixed(1)}초`
-        : `${ratioText}배, 인가 ${ampsText} A, 동작 안 함`);
+      // 드래그 중에는 낭독이 쏟아지지 않도록 aria 값은 손을 뗄 때(commit) 갱신한다
+      if (!drag) updateSliderAria();
 
       // 정격 전류 표시(상단 칩·시트)
       ratedChipValue.textContent = `${ibText} A`;
       ratedChip.setAttribute('aria-label', `정격 전류 ${ibText} 암페어, 변경`);
       renderSheetControls();
-    }
-
-    // 끝값에서 버튼을 비활성화할 때 그 버튼에 포커스가 있으면 반대쪽 버튼으로 옮긴다 (키보드 포커스 유실 방지)
-    function setDisabledKeepFocus(button, disabled, fallback) {
-      if (disabled && !button.disabled && document.activeElement === button) fallback.focus();
-      button.disabled = disabled;
     }
 
     function renderRow(row, numEl, subEl, t) {
@@ -1748,56 +1536,45 @@
       subEl.textContent = off ? '부하율 1.10배 이하' : formatMinSec(t);
     }
 
-    // 접근성 요약(SVG title)은 조작이 끝난 시점에만 갱신한다
-    function updateChartTitle() {
-      const ratio = state.ratioSteps / RATIO_SCALE;
+    // 그래프(role="slider")의 값·읽기 문구
+    function updateSliderAria() {
+      const steps = state.ratioSteps;
+      const ratio = steps / RATIO_SCALE;
       const cold = coldTime(ratio, PARAMS);
       const hot = hotTime(ratio, PARAMS);
-      chartTitle.textContent = Number.isFinite(cold)
-        ? `반한시 특성 곡선: 부하율 ${ratio.toFixed(2)}배에서 Cold ${cold.toFixed(1)}초, Hot ${hot.toFixed(1)}초`
-        : `반한시 특성 곡선: 부하율 ${ratio.toFixed(2)}배에서 동작 안 함`;
+      const ratioText = ratio.toFixed(2);
+      const ampsText = formatCenti(appliedCenti(steps, state.ibCenti));
+      chartWrap.setAttribute('aria-valuenow', String(ratio));
+      chartWrap.setAttribute('aria-valuetext', Number.isFinite(cold)
+        ? `${ratioText}배, 인가 전류 ${ampsText} A, Cold ${cold.toFixed(1)} 초, Hot ${hot.toFixed(1)} 초`
+        : `${ratioText}배, 인가 전류 ${ampsText} A, 동작 안 함`);
     }
 
-    // 조작 한 번이 끝났을 때: 요약 갱신 + 저장 예약
+    // 끝값에서 버튼을 비활성화할 때 그 버튼에 포커스가 있으면 반대쪽 버튼으로 옮긴다 (키보드 포커스 유실 방지)
+    function setDisabledKeepFocus(button, disabled, fallback) {
+      if (disabled && !button.disabled && document.activeElement === button) fallback.focus();
+      button.disabled = disabled;
+    }
+
+    // 조작 한 번이 끝났을 때: 읽기 값 갱신 + 저장 예약
     function commit() {
-      updateChartTitle();
+      updateSliderAria();
       scheduleSave();
     }
 
     // ===== 부하율 조작 =====
 
-    // syncSlider: 슬라이더 이외의 조작(±, 키, 그래프)이면 썸 위치를 부하율에서 역산해 맞춘다
-    function setRatioSteps(steps, syncSlider) {
+    function setRatioSteps(steps) {
       const next = clamp(steps, RATIO_STEPS_MIN, RATIO_STEPS_MAX);
-      const changed = next !== state.ratioSteps;
+      if (next === state.ratioSteps) return false;
       state.ratioSteps = next;
-      if (syncSlider) slider.value = stepsToPos(next);
-      if (changed || syncSlider) requestRender();
-      return changed;
+      requestRender();
+      return true;
     }
 
     function stepRatio(dir) {
-      return setRatioSteps(state.ratioSteps + dir, true);
+      return setRatioSteps(state.ratioSteps + dir);
     }
-
-    slider.addEventListener('input', () => {
-      setRatioSteps(posToSteps(Number(slider.value)), false);
-      requestRender();
-    });
-
-    // 손을 뗀 뒤에는 썸을 반올림된 부하율 위치로 맞춘다
-    slider.addEventListener('change', () => {
-      setRatioSteps(posToSteps(Number(slider.value)), true);
-      commit();
-    });
-
-    // 슬라이더에 포커스가 있을 때 ↑/↓도 0.05씩 (기본 동작은 트랙 위치 1칸이라 값이 안 바뀔 수 있음)
-    slider.addEventListener('keydown', (e) => {
-      if (e.altKey || e.ctrlKey || e.metaKey) return;
-      if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
-      e.preventDefault();
-      if (stepRatio(e.key === 'ArrowUp' ? 1 : -1)) commit();
-    });
 
     // 페이지 어디서든 ←/→ 키로 0.05씩. 정격 시트가 열려 있거나 글자 입력 중이면 무시
     document.addEventListener('keydown', (e) => {
@@ -1805,12 +1582,27 @@
       if (e.altKey || e.ctrlKey || e.metaKey) return;
       if (sheet.open) return;
       const t = e.target;
-      if (t && (t.isContentEditable || t.tagName === 'TEXTAREA' || (t.tagName === 'INPUT' && t.type !== 'range'))) return;
+      if (t && (t.isContentEditable || t.tagName === 'TEXTAREA' || t.tagName === 'INPUT')) return;
       e.preventDefault();
       if (stepRatio(e.key === 'ArrowRight' ? 1 : -1)) commit();
     });
 
-    // ===== 길게 누르기 반복 =====
+    // 그래프에 포커스가 있을 때: ↑/↓ 0.05, PageUp/PageDown 0.5, Home/End 1.00/10.00 (←/→는 위 전역 처리)
+    chartWrap.addEventListener('keydown', (e) => {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      let next = null;
+      if (e.key === 'ArrowUp') next = state.ratioSteps + 1;
+      else if (e.key === 'ArrowDown') next = state.ratioSteps - 1;
+      else if (e.key === 'PageUp') next = state.ratioSteps + RATIO_PAGE_STEPS;
+      else if (e.key === 'PageDown') next = state.ratioSteps - RATIO_PAGE_STEPS;
+      else if (e.key === 'Home') next = RATIO_STEPS_MIN;
+      else if (e.key === 'End') next = RATIO_STEPS_MAX;
+      if (next === null) return;
+      e.preventDefault();
+      if (setRatioSteps(next)) commit();
+    });
+
+    // ===== 길게 누르기 반복 (정격 시트의 스텝 버튼) =====
 
     const repeatStoppers = new Set();
 
@@ -1913,12 +1705,8 @@
       if (saveTimer) saveNow();
     });
 
-    bindRepeat(ratioDown, () => stepRatio(-1), commit);
-    bindRepeat(ratioUp, () => stepRatio(1), commit);
-
-    // ===== 그래프 가로 드래그로 부하율 지정 =====
-
-    let drag = null;
+    // ===== 그래프 탭·드래그로 부하율 지정 =====
+    // 마우스·터치·펜 모두: 누르는 즉시 그 X 위치로, 끌면 방향과 관계없이 X 위치를 따라간다.
 
     function stepsFromPointer(e) {
       const ctm = chart.getScreenCTM();
@@ -1931,61 +1719,42 @@
 
     function applyPointer(e) {
       const steps = stepsFromPointer(e);
-      if (steps !== null) setRatioSteps(steps, true);
+      if (steps !== null) setRatioSteps(steps);
     }
 
-    // 마우스: 클릭·드래그 모두 부하율 지정
-    // 터치/펜: 가로 드래그가 시작됐을 때만 지정(짧은 탭·세로 스크롤로는 값이 바뀌지 않음)
-    chart.addEventListener('pointerdown', (e) => {
+    chartWrap.addEventListener('pointerdown', (e) => {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
-      // 진행 중인 드래그가 있으면 두 번째 손가락은 무시 (두 손가락 확대는 브라우저가 처리하고 pointercancel로 정리됨)
+      // 진행 중인 드래그가 있으면 두 번째 손가락은 무시
       if (drag) return;
-      drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, active: e.pointerType === 'mouse' };
-      if (drag.active) {
-        e.preventDefault();
-        chart.setPointerCapture(e.pointerId);
-        applyPointer(e);
-      }
-    });
-
-    chart.addEventListener('pointermove', (e) => {
-      if (!drag || e.pointerId !== drag.id) return;
-      const dx = e.clientX - drag.x0;
-      const dy = e.clientY - drag.y0;
-      if (!drag.active) {
-        if (Math.abs(dx) < DRAG_THRESHOLD && Math.abs(dy) < DRAG_THRESHOLD) return;
-        if (Math.abs(dx) <= Math.abs(dy)) return;
-        drag.active = true;
-        try {
-          chart.setPointerCapture(e.pointerId);
-        } catch (err) {
-          // 캡처 실패는 무시 (드래그는 계속 동작)
-        }
+      e.preventDefault();
+      drag = { id: e.pointerId };
+      try {
+        chartWrap.setPointerCapture(e.pointerId);
+      } catch (err) {
+        // 캡처 실패는 무시 (드래그는 계속 동작)
       }
       applyPointer(e);
     });
 
-    chart.addEventListener('pointerup', (e) => {
+    chartWrap.addEventListener('pointermove', (e) => {
       if (!drag || e.pointerId !== drag.id) return;
-      const wasActive = drag.active;
-      drag = null;
-      if (wasActive) commit();
+      applyPointer(e);
     });
 
-    // pointercancel(스크롤·두 손가락 확대로 넘어감)이나 캡처 해제 시 드래그 정리.
-    // 정리가 안 되면 'if (drag) return' 때문에 이후 조작이 막히므로 lostpointercapture도 받는다.
+    // 손을 떼거나(pointerup) 취소되거나(pointercancel) 캡처가 풀리면 드래그를 정리한다.
+    // 정리가 안 되면 'if (drag) return' 때문에 이후 조작이 막힌다.
     function endDragFor(e) {
       if (!drag || e.pointerId !== drag.id) return;
-      const wasActive = drag.active;
       drag = null;
-      if (wasActive) commit();
+      commit();
     }
 
-    chart.addEventListener('pointercancel', endDragFor);
-    // 터치 시작 시 브라우저가 안쪽 요소(rect 등)에 자동으로 캡처를 걸고, setPointerCapture(chart)로 옮길 때
-    // 그 안쪽 요소의 lostpointercapture가 chart까지 전파된다. chart 자신의 캡처가 풀린 경우에만 정리한다.
-    chart.addEventListener('lostpointercapture', (e) => {
-      if (e.target === chart) endDragFor(e);
+    chartWrap.addEventListener('pointerup', endDragFor);
+    chartWrap.addEventListener('pointercancel', endDragFor);
+    // 터치 시작 시 브라우저가 안쪽 요소(rect 등)에 자동으로 캡처를 걸고, setPointerCapture로 옮길 때
+    // 그 안쪽 요소의 lostpointercapture가 전파된다. chartWrap 자신의 캡처가 풀린 경우에만 정리한다.
+    chartWrap.addEventListener('lostpointercapture', (e) => {
+      if (e.target === chartWrap) endDragFor(e);
     });
 
     // ===== 정격 전류 하단 시트 =====
@@ -2150,11 +1919,17 @@
     });
 
     // ===== 시작 =====
+    placePlotFrame();
     drawStatic();
     drawCurves();
-    slider.value = stepsToPos(state.ratioSteps);
     render();
-    updateChartTitle();
+    layoutChart();
+    // 화면 회전·주소창 변화 등으로 그래프 영역 크기가 바뀌면 viewBox 높이를 다시 맞춘다
+    if ('ResizeObserver' in window) new ResizeObserver(layoutChart).observe(chartWrap);
+    else window.addEventListener('resize', layoutChart);
+
+    // 휴대폰 가로 회전 고정(screen.orientation.lock)은 쓰지 않는다:
+    // 설치된 앱은 manifest의 orientation: portrait로 고정되고, 브라우저 탭에서는 전체 화면이 아니면 lock()이 거부된다.
 
     // ===== 서비스 워커 (오프라인 사용) =====
     // http/https에서만 등록한다. file://로 열거나 등록에 실패해도 화면 동작에는 영향이 없다.
