@@ -5,7 +5,7 @@
 //   (아이콘·manifest는 cache-first라 이 파일들을 바꿀 때도 CACHE_VERSION을 올려야 새 파일이 반영된다.
 //    sw.js 자체는 브라우저가 바이트 비교로 갱신을 감지한다.)
 
-const CACHE_VERSION = 'v3';
+const CACHE_VERSION = 'v4';
 // 같은 출처(예: user.github.io)에 여러 배포본이 있어도 섞이지 않게 캐시 이름에 등록 범위(scope)를 넣는다.
 // 이전 버전 정리도 자기 scope 접두어가 붙은 캐시만 대상으로 한다.
 const CACHE_PREFIX = `ledsim-thermal|${self.registration.scope}|`;
@@ -63,9 +63,14 @@ self.addEventListener('activate', (event) => {
 // - 3초 안에 정상 응답(ok)이 오면 그 응답을 쓰고 캐시를 갱신한다.
 // - 시간 초과·네트워크 오류·!ok(404/5xx)이면 캐시가 있을 때 캐시로 응답한다.
 // - 캐시도 없으면 받은 응답(!ok 포함)을 그대로 주고, 시간 초과였다면 네트워크 결과를 계속 기다린다(오류면 오류 그대로).
+// - HTTP 캐시는 재검증(no-cache)한다. GitHub Pages가 max-age=600을 보내므로 그냥 받으면
+//   배포 직후 최대 10분간 브라우저 HTTP 캐시의 옛 HTML이 나온다(docs/design/thermal.md 12절).
 function handleNavigation(event, cacheKey) {
   let cacheUpdate = Promise.resolve();
-  const network = fetch(event.request).then((response) => {
+  const network = fetch(event.request.url, { cache: 'no-cache', credentials: 'same-origin' }).then((response) => {
+    // URL로 새로 만든 요청은 리다이렉트를 따라가므로, 그런 응답은 네비게이션에 그대로 쓸 수 없다.
+    // 최종 주소로 다시 이동시키고 캐시는 갱신하지 않는다.
+    if (response.redirected) return Response.redirect(response.url, 302);
     if (response.ok) {
       // 페이지가 본문을 읽기 전에 복제해 둔다
       const copy = response.clone();

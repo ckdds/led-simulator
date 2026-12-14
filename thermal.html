@@ -4,6 +4,8 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="theme-color" content="#1b1f24" />
+<!-- 이미 어두운 화면임을 알려 브라우저 강제 다크 모드(삼성 인터넷 웹 페이지 다크 모드, Chrome auto-dark)가 색을 다시 계산하지 않게 한다 -->
+<meta name="color-scheme" content="dark" />
 <title>LED Simulator - 반한시 특성</title>
 <!-- 설치형 웹앱(PWA). 하위 경로 배포를 위해 모든 경로는 상대 경로 -->
 <link rel="manifest" href="./manifest.webmanifest" />
@@ -34,6 +36,8 @@
 <style>
   /* ===== 디자인 토큰 (docs/design/thermal.md 6절) ===== */
   :root {
+    /* 어두운 화면 전용: 강제 다크 모드 색 변환을 막고 폼 컨트롤·스크롤바도 어두운 기본값을 쓴다 */
+    color-scheme: dark;
     /* 색 - 바탕 */
     --bg: #1b1f24;
     --surface: #20242b;
@@ -461,17 +465,6 @@
 
   .chart__axis-title {
     fill: var(--text);
-    font-size: 13px;
-  }
-
-  .chart__ref {
-    stroke: var(--axis);
-    stroke-width: 1;
-    stroke-dasharray: 6 3;
-  }
-
-  .chart__ref-label {
-    fill: var(--text-sub);
     font-size: 13px;
   }
 
@@ -947,6 +940,15 @@
     background: var(--accent-pressed);
   }
 
+  /* 앱 안 브라우저(12절): 문구와 버튼이 길어 아이콘을 빼고 글자 폭을 넓힌다. 낱말 중간에서 줄바꿈하지 않는다 */
+  .install-bar--inapp .install-bar__icon {
+    display: none;
+  }
+
+  .install-bar--inapp .install-bar__text {
+    word-break: keep-all;
+  }
+
   .install-bar__close {
     display: grid;
     flex: 0 0 auto;
@@ -1231,7 +1233,6 @@
             <rect class="chart__bg" id="plotBg" x="40" y="12" width="292" height="200" />
             <g id="gridLayer"></g>
             <g id="noTripLayer"></g>
-            <g id="refLayer"></g>
             <g clip-path="url(#plotClip)">
               <path class="chart__curve chart__curve--cold" id="coldCurve" />
               <path class="chart__curve chart__curve--hot" id="hotCurve" />
@@ -1292,7 +1293,7 @@
     <!-- 설치 안내 배너 (표시 조건은 스크립트의 updateInstallBar) -->
     <aside class="install-bar" id="installBar" aria-label="앱 설치 안내" hidden>
       <img class="install-bar__icon" src="./icons/icon-192.png" alt="" width="32" height="32" />
-      <p class="install-bar__text">홈 화면에 설치하면 오프라인에서도 바로 열려요</p>
+      <p class="install-bar__text" id="installText">홈 화면에 설치하면 오프라인에서도 바로 열려요</p>
       <button type="button" class="install-bar__install tap" id="installBtn">설치</button>
       <button type="button" class="install-bar__close tap" id="installClose" aria-label="설치 안내 닫기">
         <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">
@@ -1345,7 +1346,7 @@
     </div>
   </dialog>
 
-  <!-- 설치 방법 안내 시트: iOS(공유 → 홈 화면에 추가 → 추가) / 그 밖(브라우저 메뉴) -->
+  <!-- 설치 방법 안내 시트: iOS(공유 → 홈 화면에 추가 → 추가) / 그 밖(브라우저 메뉴) / iOS 앱 안 브라우저(⋯ 메뉴 → 다른 브라우저) -->
   <dialog class="sheet" id="installSheet" aria-labelledby="installSheetTitle">
     <div class="sheet__inner">
       <div class="sheet__handle" aria-hidden="true"></div>
@@ -1405,6 +1406,27 @@
           <span class="guide__text"><b>앱 설치</b> 또는 <b>홈 화면에 추가</b>를 누르세요</span>
         </li>
       </ol>
+      <ol class="guide" id="guideInapp" hidden>
+        <li class="guide__step">
+          <span class="guide__num" aria-hidden="true">1</span>
+          <span class="guide__icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="currentColor">
+              <circle cx="5.5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="18.5" cy="12" r="1.8" />
+            </svg>
+          </span>
+          <span class="guide__text"><b>⋯</b> 메뉴를 누르세요<span class="guide__hint">화면 오른쪽 위 또는 오른쪽 아래에 있어요</span></span>
+        </li>
+        <li class="guide__step">
+          <span class="guide__num" aria-hidden="true">2</span>
+          <span class="guide__icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="8.5" />
+              <path d="M15.5 8.5l-2 5-5 2 2-5z" />
+            </svg>
+          </span>
+          <span class="guide__text"><b>다른 브라우저(Safari)로 열기</b>를 누르세요<span class="guide__hint">Safari에서 다시 [설치]를 누르면 돼요</span></span>
+        </li>
+      </ol>
       <button type="button" class="sheet__done tap" id="installSheetDone">확인</button>
     </div>
   </dialog>
@@ -1430,7 +1452,6 @@
     const X_TICKS_MINOR = [4, 6, 8, 9];
     const Y_TICKS_LABELED = [0.1, 1, 10, 100, 1000];
     const Y_TICKS_MINOR = [0.5, 5, 50, 500];
-    const TIME_REF_LINES = [{ t: 60, label: '1분' }, { t: 600, label: '10분' }];
     const PICKUP_RATIO = 1.1;
     const CURVE_LABEL_RATIO = 7;
 
@@ -1601,10 +1622,9 @@
     function drawStatic() {
       const grid = $('gridLayer');
       const ticks = $('tickLayer');
-      const refs = $('refLayer');
       const noTrip = $('noTripLayer');
       const labels = $('curveLabelLayer');
-      for (const layer of [grid, ticks, refs, noTrip, labels]) layer.replaceChildren();
+      for (const layer of [grid, ticks, noTrip, labels]) layer.replaceChildren();
       const bottom = PLOT.top + PLOT.height;
       const right = PLOT.left + PLOT.width;
 
@@ -1632,13 +1652,6 @@
       const pickupX = xToPx(PICKUP_RATIO);
       noTrip.appendChild(svgEl('rect', { x: PLOT.left, y: PLOT.top, width: pickupX - PLOT.left, height: PLOT.height, fill: 'url(#hatch)' }));
       noTrip.appendChild(svgEl('line', { class: 'chart__pickup', x1: pickupX, x2: pickupX, y1: PLOT.top, y2: bottom }));
-
-      // 60초(1분) / 600초(10분) 시간 기준선. 라벨은 곡선이 지나지 않는 오른쪽 끝, 선 바로 아래에 둔다
-      for (const ref of TIME_REF_LINES) {
-        const py = yToPx(ref.t);
-        refs.appendChild(svgEl('line', { class: 'chart__ref', x1: PLOT.left, x2: right, y1: py, y2: py }));
-        refs.appendChild(svgEl('text', { class: 'chart__ref-label', x: right - 4, y: py + 13, 'text-anchor': 'end' }, ref.label));
-      }
 
       // 곡선 직접 라벨 (부하율 7배 지점)
       const lx = xToPx(CURVE_LABEL_RATIO);
@@ -2155,16 +2168,65 @@
       if (saveTimer) saveNow();
     });
 
-    // ===== 설치 안내 배너 (docs/design/thermal.md 11절) =====
+    // ===== 앱 안 브라우저 판별 (docs/design/thermal.md 12절) =====
+    // UA 문자열만 받아 판별하는 순수 함수로 모아 둔다(테스트에서 UA를 바꿔 직접 호출할 수 있게).
+    // 위에서부터 먼저 맞는 것을 쓴다. 이름을 모르는 Android WebView(; wv))는 name이 null.
+    const IN_APP_RULES = [
+      { app: 'kakaotalk', name: '카카오톡', test: /KAKAOTALK/i },
+      { app: 'naver', name: '네이버', test: /NAVER\(inapp/ },
+      { app: 'line', name: '라인', test: /\bLine\// },
+      { app: 'instagram', name: '인스타그램', test: /Instagram/ },
+      { app: 'facebook', name: '페이스북', test: /FBAN|FBAV/ },
+      { app: 'band', name: '밴드', test: /\bBAND\// },
+      { app: 'daum', name: '다음', test: /DaumApps/ },
+      { app: 'webview', name: null, test: /; wv\)/ },
+    ];
+
+    function detectInApp(ua) {
+      const rule = IN_APP_RULES.find((r) => r.test.test(ua));
+      return rule ? { app: rule.app, name: rule.name } : null;
+    }
+
+    function detectIOS(ua, maxTouchPoints) {
+      return /iPhone|iPad|iPod/.test(ua) || (maxTouchPoints > 1 && /Macintosh/.test(ua)); // iPadOS 데스크톱 UA
+    }
+
+    // [브라우저로 열기]가 이동할 주소. 바로 넘길 방법이 없으면(iOS의 다른 앱 안 브라우저) null → 안내 시트
+    function buildOpenExternalUrl(inApp, loc, isAndroid) {
+      if (inApp.app === 'kakaotalk') {
+        return 'kakaotalk://web/openExternal?url=' + encodeURIComponent(loc.href);
+      }
+      if (isAndroid) {
+        const rest = loc.host + loc.pathname + loc.search;
+        return 'intent://' + rest
+          + '#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url='
+          + encodeURIComponent('https://' + rest) + ';end';
+      }
+      return null;
+    }
+
+    function inAppBannerText(inApp) {
+      return (inApp.name ? inApp.name + '에서는' : '이 앱 안에서는') + ' 설치할 수 없어요. 브라우저로 열어 설치하세요';
+    }
+
+    // 외부 이동은 이 함수 하나로만 한다. 테스트는 window.ledsimNavigateHook을 넣어 실제 이동을 막고 주소를 기록한다.
+    function navigateTo(url) {
+      if (typeof window.ledsimNavigateHook === 'function') window.ledsimNavigateHook(url);
+      else location.href = url;
+    }
+
+    // ===== 설치 안내 배너 (docs/design/thermal.md 11·12절) =====
     // - 설치된 앱(standalone)으로 열리면 표시 안 함
+    // - 앱 안 브라우저(카카오톡 등): 설치가 불가능하므로 항상 표시하고 [브라우저로 열기]로 외부 브라우저에 넘긴다(iOS 판별보다 우선)
     // - Chromium: beforeinstallprompt를 받았을 때만 표시 (head 스크립트가 받아 둔 이벤트 사용)
     // - iOS/iPadOS: 설치 여부를 알 수 없으므로 standalone이 아니면 항상 표시
-    // - ✕는 이번 방문 동안만 숨김(저장하지 않음)
+    // - ✕는 이번 방문 동안만 숨김(저장하지 않음). 자동으로 외부 브라우저로 넘기지는 않는다.
     const installBar = $('installBar');
     const installSheet = $('installSheet');
     const install = window.ledsimInstall;
-    const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent)
-      || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent)); // iPadOS 데스크톱 UA
+    const inApp = detectInApp(navigator.userAgent);
+    const isIOS = detectIOS(navigator.userAgent, navigator.maxTouchPoints);
+    const isAndroid = /Android/i.test(navigator.userAgent);
     const standaloneQuery = window.matchMedia('(display-mode: standalone)');
     let installDismissed = false;
 
@@ -2173,18 +2235,38 @@
     }
 
     function updateInstallBar() {
-      // 설치 창에서 "취소"해 이벤트를 다 쓴 뒤에도 배너는 유지한다(available). 이때 [설치]는 브라우저 메뉴 안내로 연결
-      const show = !installDismissed && !install.installed && !isStandalone() && (isIOS || install.available);
+      let show = !installDismissed && !isStandalone();
+      if (show && !inApp) {
+        // 설치 창에서 "취소"해 이벤트를 다 쓴 뒤에도 배너는 유지한다(available). 이때 [설치]는 브라우저 메뉴 안내로 연결
+        show = !install.installed && (isIOS || install.available);
+      }
       installBar.hidden = !show;
     }
 
+    const INSTALL_GUIDE_TITLES = { ios: '홈 화면에 추가하기', menu: '홈 화면에 추가하기', inapp: '다른 브라우저로 열기' };
+
     function openInstallGuide(kind) {
+      $('installSheetTitle').textContent = INSTALL_GUIDE_TITLES[kind];
       $('guideIos').hidden = kind !== 'ios';
       $('guideMenu').hidden = kind !== 'menu';
+      $('guideInapp').hidden = kind !== 'inapp';
       installSheet.showModal();
     }
 
+    if (inApp) {
+      $('installText').textContent = inAppBannerText(inApp);
+      $('installBtn').textContent = '브라우저로 열기';
+      installBar.setAttribute('aria-label', '브라우저로 열기 안내');
+      installBar.classList.add('install-bar--inapp');
+    }
+
     $('installBtn').addEventListener('click', async () => {
+      if (inApp) {
+        const url = buildOpenExternalUrl(inApp, location, isAndroid);
+        if (url) navigateTo(url);
+        else openInstallGuide('inapp');
+        return;
+      }
       const e = install.prompt;
       if (e) {
         // prompt()는 이벤트 하나당 한 번만 쓸 수 있다
