@@ -34,6 +34,16 @@
   });
 </script>
 <style>
+  /* 삼성 인터넷의 "웹 페이지 다크 모드"는 color-scheme 선언만으로는 색 변환을 멈추지 않고,
+     페이지에 prefers-color-scheme: dark 규칙(자체 다크 테마)이 있을 때만 페이지 색을 그대로 쓴다.
+     이 화면은 항상 어두운 테마이므로 같은 값을 다시 선언하는 규칙을 둔다. */
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --bg: #1b1f24;
+    }
+  }
+
   /* ===== 디자인 토큰 (docs/design/thermal.md 6절) ===== */
   :root {
     /* 어두운 화면 전용: 강제 다크 모드 색 변환을 막고 폼 컨트롤·스크롤바도 어두운 기본값을 쓴다 */
