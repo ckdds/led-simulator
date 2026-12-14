@@ -318,23 +318,19 @@
     padding-left: var(--space-3);
   }
 
-  .result-row::before {
-    content: "";
+  /* 세로 색 막대는 canvas로 그린다(13절: 삼성 인터넷 다크 모드가 CSS 배경색은 어둡게 바꾸지만 canvas는 그대로 둔다).
+     동작 안 함이면 점선 막대. 그리기는 스크립트의 drawRowBar */
+  .result-row__bar {
     position: absolute;
     left: 0;
     top: 4px;
-    bottom: 4px;
+    display: block;
     width: 4px;
-    border-radius: 2px;
-    background: var(--row-color);
+    height: calc(100% - 8px);
   }
 
   .result-row--cold { --row-color: var(--cold); }
   .result-row--hot { --row-color: var(--hot); }
-
-  .result-row--off::before {
-    background: repeating-linear-gradient(to bottom, var(--border-strong) 0 4px, transparent 4px 6px);
-  }
 
   .result-row__label {
     display: flex;
@@ -390,6 +386,7 @@
     display: none;
   }
 
+  /* ●/■ 표식·범례 표식은 canvas(data-mark)로 그린다. 크기는 여기서 정하고 스크립트가 이 크기에 맞춰 그린다 */
   .marker {
     display: inline-block;
     flex: 0 0 auto;
@@ -398,14 +395,11 @@
   .marker--cold {
     width: 12px;
     height: 12px;
-    border-radius: 50%;
-    background: var(--cold);
   }
 
   .marker--hot {
     width: 11px;
     height: 11px;
-    background: var(--hot);
   }
 
   /* ===== C. 그래프 카드: 남는 높이를 채운다 ===== */
@@ -450,81 +444,14 @@
     outline-offset: 2px;
   }
 
-  /* viewBox 높이는 JS가 남는 높이에 맞춰 바꾼다 (폭 344 단위 고정 → 눈금 글자 크기 유지) */
+  /* 그래프는 canvas 2장(정적: 배경·격자·곡선·눈금 / 동적: 커서·점·값 태그)을 겹쳐 그린다(13절).
+     그림 좌표는 폭 344 단위 고정이고 높이는 JS가 남는 높이에 맞춰 바꾼다(눈금 글자 크기 유지) */
   .chart {
     position: absolute;
     inset: 0;
     display: block;
     width: 100%;
     height: 100%;
-  }
-
-  .chart text {
-    font-family: var(--font);
-  }
-
-  .chart__bg { fill: var(--bg); }
-  .chart__frame { fill: none; stroke: var(--axis); stroke-width: 1; }
-  .chart__grid { stroke: var(--border); stroke-width: 1; }
-  .chart__grid--minor { stroke: var(--grid-minor); }
-
-  .chart__tick {
-    fill: var(--text-sub);
-    font-size: 13px;
-  }
-
-  .chart__axis-title {
-    fill: var(--text);
-    font-size: 13px;
-  }
-
-  .chart__hatch-line {
-    stroke: var(--border-strong);
-    stroke-width: 2;
-  }
-
-  .chart__pickup {
-    stroke: var(--text-sub);
-    stroke-width: 1;
-    stroke-dasharray: 2 3;
-  }
-
-  .chart__curve {
-    fill: none;
-    stroke-width: 2.5;
-  }
-
-  .chart__curve--cold { stroke: var(--cold); }
-  .chart__curve--hot { stroke: var(--hot); stroke-dasharray: 8 4; }
-
-  .chart__curve-label {
-    font-size: 13px;
-    font-weight: 700;
-  }
-
-  .chart__curve-label--cold { fill: var(--cold); }
-  .chart__curve-label--hot { fill: var(--hot); }
-
-  .chart__cursor {
-    stroke: var(--text);
-    stroke-width: 1;
-    stroke-dasharray: 4 4;
-    opacity: 0.7;
-  }
-
-  .chart__dot--cold { fill: var(--cold); stroke: var(--text); stroke-width: 1.5; }
-  .chart__dot--hot { fill: var(--hot); stroke: var(--text); stroke-width: 1.5; }
-
-  .chart__tag-box {
-    fill: var(--surface-2);
-    stroke: var(--border-strong);
-    stroke-width: 1;
-  }
-
-  .chart__tag-text {
-    fill: var(--text);
-    font-size: 13px;
-    font-weight: 600;
   }
 
   .legend {
@@ -553,18 +480,10 @@
     height: 3px;
   }
 
-  .legend__line--cold { background: var(--cold); }
-
-  .legend__line--hot {
-    background: repeating-linear-gradient(to right, var(--hot) 0 8px, transparent 8px 12px);
-  }
-
   .legend__hatch {
     display: inline-block;
     width: 14px;
     height: 14px;
-    border: 1px solid var(--border-strong);
-    background: repeating-linear-gradient(-45deg, var(--border-strong) 0 2px, transparent 2px 6px);
   }
 
   /* ===== D. 계산식 (현재 hidden) ===== */
@@ -1206,8 +1125,9 @@
         </div>
         <div class="result__rows">
           <div class="result-row result-row--cold" id="coldRow">
+            <canvas class="result-row__bar" id="coldBar" aria-hidden="true"></canvas>
             <div class="result-row__label">
-              <span class="result-row__name"><span class="marker marker--cold" aria-hidden="true"></span>Cold</span>
+              <span class="result-row__name"><canvas class="marker marker--cold" data-mark="cold" aria-hidden="true"></canvas>Cold</span>
             </div>
             <div class="result-row__value">
               <span class="result-row__main"><span class="result-row__num" id="coldNum">-</span><span class="result-row__unit"> s</span></span>
@@ -1215,8 +1135,9 @@
             </div>
           </div>
           <div class="result-row result-row--hot" id="hotRow">
+            <canvas class="result-row__bar" id="hotBar" aria-hidden="true"></canvas>
             <div class="result-row__label">
-              <span class="result-row__name"><span class="marker marker--hot" aria-hidden="true"></span>Hot</span>
+              <span class="result-row__name"><canvas class="marker marker--hot" data-mark="hot" aria-hidden="true"></canvas>Hot</span>
             </div>
             <div class="result-row__value">
               <span class="result-row__main"><span class="result-row__num" id="hotNum">-</span><span class="result-row__unit"> s</span></span>
@@ -1231,40 +1152,14 @@
         <p class="graph__caption">동작 시간 [초]</p>
         <div class="chart-wrap" id="chartWrap" role="slider" tabindex="0" aria-label="부하율 (그래프)"
              aria-valuemin="1" aria-valuemax="10" aria-valuenow="1.2" aria-valuetext="1.20배">
-          <svg class="chart" id="chart" viewBox="0 0 344 256" aria-hidden="true" focusable="false">
-            <defs>
-              <clipPath id="plotClip">
-                <rect id="plotClipRect" x="40" y="12" width="292" height="200" />
-              </clipPath>
-              <pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-                <line class="chart__hatch-line" x1="0" y1="0" x2="0" y2="6" />
-              </pattern>
-            </defs>
-            <rect class="chart__bg" id="plotBg" x="40" y="12" width="292" height="200" />
-            <g id="gridLayer"></g>
-            <g id="noTripLayer"></g>
-            <g clip-path="url(#plotClip)">
-              <path class="chart__curve chart__curve--cold" id="coldCurve" />
-              <path class="chart__curve chart__curve--hot" id="hotCurve" />
-            </g>
-            <g id="curveLabelLayer"></g>
-            <rect class="chart__frame" id="plotFrame" x="40" y="12" width="292" height="200" />
-            <g id="tickLayer"></g>
-            <text class="chart__axis-title" id="axisTitle" x="186" y="248" text-anchor="middle">부하율 I/I<tspan font-size="10" dy="3">B</tspan><tspan dy="-3"> [배]</tspan></text>
-            <!-- 커서·점은 클립 밖에 그려 1배·10배 끝에서도 잘리지 않게 한다 (x는 항상 플롯 범위 안) -->
-            <line class="chart__cursor" id="cursor" y1="12" y2="212" />
-            <circle class="chart__dot--cold" id="coldDot" r="6" />
-            <rect class="chart__dot--hot" id="hotDot" width="11" height="11" />
-            <g id="cursorTag">
-              <rect class="chart__tag-box" id="cursorTagBox" y="186" height="20" rx="10" />
-              <text class="chart__tag-text" id="cursorTagText" y="196" dominant-baseline="central" text-anchor="middle"></text>
-            </g>
-          </svg>
+          <!-- 정적 레이어(배경·격자·빗금·곡선·라벨·테두리·눈금·축 제목) 위에 동적 레이어(커서·점·값 태그) -->
+          <canvas class="chart" id="chartBase" aria-hidden="true"></canvas>
+          <canvas class="chart" id="chartLive" aria-hidden="true"></canvas>
         </div>
         <ul class="legend">
-          <li class="legend__item"><span class="marker marker--cold" aria-hidden="true"></span>Cold<span class="legend__line legend__line--cold" aria-hidden="true"></span></li>
-          <li class="legend__item"><span class="marker marker--hot" aria-hidden="true"></span>Hot<span class="legend__line legend__line--hot" aria-hidden="true"></span></li>
-          <li class="legend__item"><span class="legend__hatch" aria-hidden="true"></span>동작 안 함 (≤ 1.1배)</li>
+          <li class="legend__item"><canvas class="marker marker--cold" data-mark="cold" aria-hidden="true"></canvas>Cold<canvas class="legend__line" data-mark="line-cold" aria-hidden="true"></canvas></li>
+          <li class="legend__item"><canvas class="marker marker--hot" data-mark="hot" aria-hidden="true"></canvas>Hot<canvas class="legend__line" data-mark="line-hot" aria-hidden="true"></canvas></li>
+          <li class="legend__item"><canvas class="legend__hatch" data-mark="hatch" aria-hidden="true"></canvas>동작 안 함 (≤ 1.1배)</li>
         </ul>
       </section>
 
@@ -1273,7 +1168,7 @@
         <summary class="formula__summary tap">계산식 보기</summary>
         <div class="formula__body">
           <div class="formula__item">
-            <span class="formula__name formula__name--cold"><span class="marker marker--cold" aria-hidden="true"></span>Cold</span>
+            <span class="formula__name formula__name--cold"><canvas class="marker marker--cold" data-mark="cold" aria-hidden="true"></canvas>Cold</span>
             <div class="formula__eq">
               <span><i>t</i> = <i>τ</i> ln</span>
               <span class="frac">
@@ -1284,7 +1179,7 @@
             </div>
           </div>
           <div class="formula__item">
-            <span class="formula__name formula__name--hot"><span class="marker marker--hot" aria-hidden="true"></span>Hot</span>
+            <span class="formula__name formula__name--hot"><canvas class="marker marker--hot" data-mark="hot" aria-hidden="true"></canvas>Hot</span>
             <div class="formula__eq">
               <span><i>t</i> = <i>τ</i> ln</span>
               <span class="frac">
@@ -1442,19 +1337,18 @@
   </dialog>
 
   <script>
-    const SVG_NS = 'http://www.w3.org/2000/svg';
-
     // 반한시 특성 파라미터 (prototype/thermal_curve.html과 동일, 기능사양서 반한시특성 시트 기준)
     // 동작 시간은 부하율에만 의존하므로 계산은 항상 ib = ip = 1(부하율 기준)로 한다.
     // 사용자가 입력한 정격 전류는 "인가 전류 = 부하율 × 정격 전류" 표시에만 쓴다.
     const PARAMS = { tau: 292.4922, k: 1.1, ib: 1, ip: 1 };
 
-    // 플롯 영역(viewBox 기준)과 로그 축 범위: X 1~10배, Y 0.1~1000초
-    // viewBox 폭은 344로 고정하고, 높이는 그래프 카드의 남는 높이에 맞춰 바꾼다(PLOT.height만 변함).
+    // 플롯 영역(그림 좌표 기준)과 로그 축 범위: X 1~10배, Y 0.1~1000초
+    // 그림 좌표 폭은 344로 고정하고, 높이는 그래프 카드의 남는 높이에 맞춰 바꾼다(PLOT.height만 변함).
+    // 화면에는 그림 좌표를 균일 배율로 키워 가운데 맞춘다(예전 SVG viewBox의 xMidYMid meet와 같은 배치).
     const VIEW_W = 344;
     const PLOT = { left: 40, top: 12, width: 292, height: 200 };
     const PLOT_BOTTOM_SPACE = 44; // 플롯 아래: X 눈금(16) + 축 제목(36) 자리
-    const VIEW_H_MIN = 180;       // 이보다 낮으면 viewBox를 더 줄이지 않고 그림 전체를 축소(비율 유지)
+    const VIEW_H_MIN = 180;       // 이보다 낮으면 그림 높이를 더 줄이지 않고 그림 전체를 축소(비율 유지)
     const VIEW_H_MAX = VIEW_W * 1.6;
     const X_MIN = 1, X_MAX = 10;
     const Y_MIN = 0.1, Y_MAX = 1000;
@@ -1484,15 +1378,11 @@
     const STORAGE_KEY = 'ledsim.thermal.v1';
 
     const $ = (id) => document.getElementById(id);
-    const chart = $('chart');
     const chartWrap = $('chartWrap');
-    const coldCurve = $('coldCurve');
-    const hotCurve = $('hotCurve');
-    const cursor = $('cursor');
-    const coldDot = $('coldDot');
-    const hotDot = $('hotDot');
-    const cursorTagBox = $('cursorTagBox');
-    const cursorTagText = $('cursorTagText');
+    const chartBase = $('chartBase');
+    const chartLive = $('chartLive');
+    const coldBar = $('coldBar');
+    const hotBar = $('hotBar');
     const appliedAmps = $('appliedAmps');
     const appliedBasis = $('appliedBasis');
     const coldRow = $('coldRow');
@@ -1601,7 +1491,33 @@
       saveTimer = setTimeout(saveNow, 300);
     }
 
-    // ===== 그래프 =====
+    // ===== 그래프 (canvas) =====
+    // 삼성 인터넷 "웹 페이지 다크 모드"는 color-scheme 선언을 무시하고 CSS 배경·글자·SVG 색을 바꾸지만
+    // canvas에 그린 색은 그대로 둔다(docs/design/thermal.md 13절). 그래서 그래프와 색 표식은 canvas로 그린다.
+
+    // 색은 CSS 토큰(:root 변수)에서 한 번 읽는다. 변수 값은 다크 모드 변환 대상이 아니다.
+    const rootStyle = getComputedStyle(document.documentElement);
+    const token = (name) => rootStyle.getPropertyValue(name).trim();
+    const COLORS = {
+      bg: token('--bg'),
+      surface2: token('--surface-2'),
+      border: token('--border'),
+      borderStrong: token('--border-strong'),
+      gridMinor: token('--grid-minor'),
+      axis: token('--axis'),
+      text: token('--text'),
+      textSub: token('--text-sub'),
+      cold: token('--cold'),
+      hot: token('--hot'),
+    };
+    const FONT_FAMILY = getComputedStyle(document.body).fontFamily;
+    const font = (weight, size) => `${weight} ${size}px ${FONT_FAMILY}`;
+
+    // 화면 배치: 그림 좌표 → CSS px. scale은 균일 배율, offX/offY는 가운데 맞춤 여백
+    const view = { w: 0, h: 0, dpr: 0, scale: 1, offX: 0, offY: 0 };
+    let viewH = 0;
+    // 마지막으로 그린 값 태그 상자(그림 좌표). 플롯 밖으로 나가지 않는지 확인용
+    const cursorTagRect = { x: 0, width: 0 };
 
     function xToPx(x) {
       return PLOT.left + (Math.log10(x / X_MIN) / Math.log10(X_MAX / X_MIN)) * PLOT.width;
@@ -1611,138 +1527,300 @@
       return PLOT.top + PLOT.height - (Math.log10(y / Y_MIN) / Math.log10(Y_MAX / Y_MIN)) * PLOT.height;
     }
 
-    function svgEl(tag, attrs, text) {
-      const el = document.createElementNS(SVG_NS, tag);
-      for (const [key, value] of Object.entries(attrs)) el.setAttribute(key, value);
-      if (text !== undefined) el.textContent = text;
-      return el;
+    // canvas를 비우고 그림 좌표로 그릴 수 있게 변환을 건다 (devicePixelRatio 반영)
+    function beginChartDraw(canvas) {
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const k = view.dpr * view.scale;
+      ctx.setTransform(k, 0, 0, k, view.dpr * view.offX, view.dpr * view.offY);
+      return ctx;
     }
 
-    // 플롯 높이에 따라 달라지는 고정 요소(배경·테두리·클립·커서·태그·축 제목) 위치를 맞춘다
-    function placePlotFrame() {
-      const bottom = PLOT.top + PLOT.height;
-      for (const id of ['plotClipRect', 'plotBg', 'plotFrame']) $(id).setAttribute('height', PLOT.height);
-      cursor.setAttribute('y1', PLOT.top);
-      cursor.setAttribute('y2', bottom);
-      cursorTagBox.setAttribute('y', bottom - 26);
-      cursorTagText.setAttribute('y', bottom - 16);
-      $('axisTitle').setAttribute('y', bottom + 36);
+    function strokeLine(ctx, x1, y1, x2, y2) {
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
     }
 
-    function drawStatic() {
-      const grid = $('gridLayer');
-      const ticks = $('tickLayer');
-      const noTrip = $('noTripLayer');
-      const labels = $('curveLabelLayer');
-      for (const layer of [grid, ticks, noTrip, labels]) layer.replaceChildren();
-      const bottom = PLOT.top + PLOT.height;
-      const right = PLOT.left + PLOT.width;
-
-      // 보조 격자 → 주 격자 순서로 그려 주 격자가 위에 오게 한다
-      for (const x of X_TICKS_MINOR) {
-        const px = xToPx(x);
-        grid.appendChild(svgEl('line', { class: 'chart__grid chart__grid--minor', x1: px, x2: px, y1: PLOT.top, y2: bottom }));
-      }
-      for (const y of Y_TICKS_MINOR) {
-        const py = yToPx(y);
-        grid.appendChild(svgEl('line', { class: 'chart__grid chart__grid--minor', x1: PLOT.left, x2: right, y1: py, y2: py }));
-      }
-      for (const x of X_TICKS_LABELED) {
-        const px = xToPx(x);
-        grid.appendChild(svgEl('line', { class: 'chart__grid', x1: px, x2: px, y1: PLOT.top, y2: bottom }));
-        ticks.appendChild(svgEl('text', { class: 'chart__tick', x: px, y: bottom + 16, 'text-anchor': 'middle' }, x));
-      }
-      for (const y of Y_TICKS_LABELED) {
-        const py = yToPx(y);
-        grid.appendChild(svgEl('line', { class: 'chart__grid', x1: PLOT.left, x2: right, y1: py, y2: py }));
-        ticks.appendChild(svgEl('text', { class: 'chart__tick', x: PLOT.left - 6, y: py + 4, 'text-anchor': 'end' }, y));
-      }
-
-      // 동작 안 함 구간(1.0~1.1배) 빗금 + 1.1배 세로 점선
-      const pickupX = xToPx(PICKUP_RATIO);
-      noTrip.appendChild(svgEl('rect', { x: PLOT.left, y: PLOT.top, width: pickupX - PLOT.left, height: PLOT.height, fill: 'url(#hatch)' }));
-      noTrip.appendChild(svgEl('line', { class: 'chart__pickup', x1: pickupX, x2: pickupX, y1: PLOT.top, y2: bottom }));
-
-      // 곡선 직접 라벨 (부하율 7배 지점)
-      const lx = xToPx(CURVE_LABEL_RATIO);
-      labels.appendChild(svgEl('text', {
-        class: 'chart__curve-label chart__curve-label--cold', x: lx, y: yToPx(coldTime(CURVE_LABEL_RATIO, PARAMS)) - 8, 'text-anchor': 'middle',
-      }, 'Cold'));
-      labels.appendChild(svgEl('text', {
-        class: 'chart__curve-label chart__curve-label--hot', x: lx, y: yToPx(hotTime(CURVE_LABEL_RATIO, PARAMS)) + 16, 'text-anchor': 'middle',
-      }, 'Hot'));
+    // 둥근 사각형 경로 (오래된 Safari에 roundRect가 없어 직접 만든다)
+    function roundRectPath(ctx, x, y, w, h, r) {
+      const rr = Math.min(r, w / 2, h / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + rr, y);
+      ctx.arcTo(x + w, y, x + w, y + h, rr);
+      ctx.arcTo(x + w, y + h, x, y + h, rr);
+      ctx.arcTo(x, y + h, x, y, rr);
+      ctx.arcTo(x, y, x + w, y, rr);
+      ctx.closePath();
     }
 
-    // 로그 X축에서 균등 간격으로 샘플링해 곡선을 그린다. 축 밖 값은 범위 끝으로 눌러서 clipPath로 잘라낸다.
-    function buildPath(timeFn, p) {
+    // 45° 빗금: 오른쪽 위로 기우는 줄(/)을 간격 period, 굵기 width로 (x0,y0)~(x1,y1) 안에 긋는다.
+    // phase는 x+y=c 줄의 c를 정하는 기준점(이 점을 지나는 줄에서 시작)
+    function hatchRect(ctx, x0, y0, x1, y1, period, width, phase) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(x0, y0, x1 - x0, y1 - y0);
+      ctx.clip();
+      ctx.lineWidth = width;
+      const step = period * Math.SQRT2;
+      const cMin = x0 + y0 - step;
+      const cMax = x1 + y1 + step;
+      let c = phase - Math.ceil((phase - cMin) / step) * step;
+      for (; c <= cMax; c += step) strokeLine(ctx, c - y0 + 1, y0 - 1, c - y1 - 1, y1 + 1);
+      ctx.restore();
+    }
+
+    // 로그 X축에서 균등 간격으로 샘플링한 곡선 경로. 축 밖 값은 범위 끝으로 눌러서 플롯 클립으로 잘라낸다.
+    function traceCurve(ctx, timeFn, p) {
       const SAMPLES = 400;
-      let d = '';
+      let started = false;
+      ctx.beginPath();
       for (let n = 0; n <= SAMPLES; n++) {
         const ratio = X_MIN * Math.pow(X_MAX / X_MIN, n / SAMPLES);
         const t = timeFn(ratio, p);
         if (!Number.isFinite(t)) continue;
         const clampedT = Math.min(Y_MAX * 10, Math.max(Y_MIN / 10, t));
-        d += `${d ? 'L' : 'M'}${xToPx(ratio).toFixed(2)} ${yToPx(clampedT).toFixed(2)} `;
+        if (started) ctx.lineTo(xToPx(ratio), yToPx(clampedT));
+        else ctx.moveTo(xToPx(ratio), yToPx(clampedT));
+        started = true;
       }
-      return d;
     }
 
-    function drawCurves() {
-      coldCurve.setAttribute('d', buildPath(coldTime, PARAMS));
-      hotCurve.setAttribute('d', buildPath(hotTime, PARAMS));
+    // 정적 레이어: 플롯 배경 → 격자 → 동작 안 함 빗금·1.1배 점선 → 곡선 → 곡선 라벨 → 테두리 → 눈금 → 축 제목
+    function drawChartBase() {
+      const ctx = beginChartDraw(chartBase);
+      const bottom = PLOT.top + PLOT.height;
+      const right = PLOT.left + PLOT.width;
+
+      ctx.fillStyle = COLORS.bg;
+      ctx.fillRect(PLOT.left, PLOT.top, PLOT.width, PLOT.height);
+
+      // 보조 격자 → 주 격자 순서로 그려 주 격자가 위에 오게 한다
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = COLORS.gridMinor;
+      for (const x of X_TICKS_MINOR) strokeLine(ctx, xToPx(x), PLOT.top, xToPx(x), bottom);
+      for (const y of Y_TICKS_MINOR) strokeLine(ctx, PLOT.left, yToPx(y), right, yToPx(y));
+      ctx.strokeStyle = COLORS.border;
+      for (const x of X_TICKS_LABELED) strokeLine(ctx, xToPx(x), PLOT.top, xToPx(x), bottom);
+      for (const y of Y_TICKS_LABELED) strokeLine(ctx, PLOT.left, yToPx(y), right, yToPx(y));
+
+      // 동작 안 함 구간(1.0~1.1배) 빗금 + 1.1배 세로 점선
+      // (예전 SVG 무늬와 같게: 원점 기준 간격 6, 굵기 1인 45° 줄)
+      const pickupX = xToPx(PICKUP_RATIO);
+      ctx.strokeStyle = COLORS.borderStrong;
+      hatchRect(ctx, PLOT.left, PLOT.top, pickupX, bottom, 6, 1, 0.5 * Math.SQRT2);
+      ctx.save();
+      ctx.strokeStyle = COLORS.textSub;
+      ctx.setLineDash([2, 3]);
+      strokeLine(ctx, pickupX, PLOT.top, pickupX, bottom);
+      ctx.restore();
+
+      // 곡선 (플롯 밖은 잘라냄). Hot은 점선
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(PLOT.left, PLOT.top, PLOT.width, PLOT.height);
+      ctx.clip();
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = COLORS.cold;
+      traceCurve(ctx, coldTime, PARAMS);
+      ctx.stroke();
+      ctx.strokeStyle = COLORS.hot;
+      ctx.setLineDash([8, 4]);
+      traceCurve(ctx, hotTime, PARAMS);
+      ctx.stroke();
+      ctx.restore();
+
+      // 곡선 직접 라벨 (부하율 7배 지점)
+      const lx = xToPx(CURVE_LABEL_RATIO);
+      ctx.font = font(700, 13);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillStyle = COLORS.cold;
+      ctx.fillText('Cold', lx, yToPx(coldTime(CURVE_LABEL_RATIO, PARAMS)) - 8);
+      ctx.fillStyle = COLORS.hot;
+      ctx.fillText('Hot', lx, yToPx(hotTime(CURVE_LABEL_RATIO, PARAMS)) + 16);
+
+      // 플롯 테두리
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = COLORS.axis;
+      ctx.strokeRect(PLOT.left, PLOT.top, PLOT.width, PLOT.height);
+
+      // 눈금 숫자
+      ctx.font = font(400, 13);
+      ctx.fillStyle = COLORS.textSub;
+      ctx.textAlign = 'center';
+      for (const x of X_TICKS_LABELED) ctx.fillText(String(x), xToPx(x), bottom + 16);
+      ctx.textAlign = 'end';
+      for (const y of Y_TICKS_LABELED) ctx.fillText(String(y), PLOT.left - 6, yToPx(y) + 4);
+
+      // 축 제목 "부하율 I/I_B [배]" (B는 작은 글자로 3 내려 쓴다)
+      const parts = [
+        { text: '부하율 I/I', size: 13, dy: 0 },
+        { text: 'B', size: 10, dy: 3 },
+        { text: ' [배]', size: 13, dy: 0 },
+      ];
+      let total = 0;
+      for (const part of parts) {
+        ctx.font = font(400, part.size);
+        part.width = ctx.measureText(part.text).width;
+        total += part.width;
+      }
+      let tx = PLOT.left + PLOT.width / 2 - total / 2;
+      ctx.fillStyle = COLORS.text;
+      ctx.textAlign = 'start';
+      for (const part of parts) {
+        ctx.font = font(400, part.size);
+        ctx.fillText(part.text, tx, bottom + 36 + part.dy);
+        tx += part.width;
+      }
     }
 
-    // 그래프 영역의 실제 크기에 맞춰 viewBox 높이를 정하고 다시 그린다
-    let viewH = 0;
+    // 동적 레이어: 커서선 → Cold 원·Hot 사각형 → 값 태그
+    function drawChartLive(ratio, cold, hot, tagText) {
+      if (!view.w) return;
+      const ctx = beginChartDraw(chartLive);
+      const bottom = PLOT.top + PLOT.height;
+      const cx = xToPx(ratio);
 
+      ctx.save();
+      ctx.globalAlpha = 0.7;
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = COLORS.text;
+      ctx.setLineDash([4, 4]);
+      strokeLine(ctx, cx, PLOT.top, cx, bottom);
+      ctx.restore();
+
+      // 점은 플롯 테두리 밖으로 조금 나가도 잘리지 않게 그린다 (x는 항상 플롯 범위 안)
+      const onPlot = (t) => Number.isFinite(t) && t >= Y_MIN && t <= Y_MAX;
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = COLORS.text;
+      if (onPlot(cold)) {
+        ctx.beginPath();
+        ctx.arc(cx, yToPx(cold), 6, 0, Math.PI * 2);
+        ctx.fillStyle = COLORS.cold;
+        ctx.fill();
+        ctx.stroke();
+      }
+      if (onPlot(hot)) {
+        const y = yToPx(hot);
+        ctx.fillStyle = COLORS.hot;
+        ctx.fillRect(cx - 5.5, y - 5.5, 11, 11);
+        ctx.strokeRect(cx - 5.5, y - 5.5, 11, 11);
+      }
+
+      // 값 태그: 가로 중심은 커서, 플롯 좌우 끝을 넘지 않게 clamp
+      ctx.font = font(600, 13);
+      const w = Math.ceil(ctx.measureText(tagText).width) + 20;
+      const half = w / 2;
+      const center = clamp(cx, PLOT.left + 2 + half, PLOT.left + PLOT.width - 2 - half);
+      roundRectPath(ctx, center - half, bottom - 26, w, 20, 10);
+      ctx.fillStyle = COLORS.surface2;
+      ctx.fill();
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = COLORS.borderStrong;
+      ctx.stroke();
+      ctx.fillStyle = COLORS.text;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(tagText, center, bottom - 16);
+      cursorTagRect.x = center - half;
+      cursorTagRect.width = w;
+    }
+
+    // 그래프 영역의 실제 크기에 맞춰 그림 높이·배율을 정하고 canvas 크기를 맞춘 뒤 다시 그린다
     function layoutChart() {
       const w = chartWrap.clientWidth;
       const h = chartWrap.clientHeight;
       if (!w || !h) return;
-      const nextH = Math.round(clamp((VIEW_W * h) / w, VIEW_H_MIN, VIEW_H_MAX));
-      if (nextH === viewH) return;
-      viewH = nextH;
+      const dpr = window.devicePixelRatio || 1;
+      if (w === view.w && h === view.h && dpr === view.dpr) return;
+      viewH = Math.round(clamp((VIEW_W * h) / w, VIEW_H_MIN, VIEW_H_MAX));
       PLOT.height = viewH - PLOT.top - PLOT_BOTTOM_SPACE;
-      chart.setAttribute('viewBox', `0 0 ${VIEW_W} ${viewH}`);
-      placePlotFrame();
-      drawStatic();
-      drawCurves();
+      const scale = Math.min(w / VIEW_W, h / viewH);
+      view.w = w;
+      view.h = h;
+      view.dpr = dpr;
+      view.scale = scale;
+      view.offX = (w - VIEW_W * scale) / 2;
+      view.offY = (h - viewH * scale) / 2;
+      for (const canvas of [chartBase, chartLive]) {
+        canvas.width = Math.round(w * dpr);
+        canvas.height = Math.round(h * dpr);
+      }
+      drawChartBase();
       render();
     }
 
-    // 점 표시: Cold는 원(cx/cy), Hot은 정사각형(x/y를 중심에 맞춤)
-    function placeDot(dot, ratio, t) {
-      const visible = Number.isFinite(t) && t >= Y_MIN && t <= Y_MAX;
-      dot.style.display = visible ? '' : 'none';
-      if (!visible) return;
-      const cx = xToPx(ratio);
-      const cy = yToPx(t);
-      if (dot.tagName === 'circle') {
-        dot.setAttribute('cx', cx);
-        dot.setAttribute('cy', cy);
-      } else {
-        const half = Number(dot.getAttribute('width')) / 2;
-        dot.setAttribute('x', cx - half);
-        dot.setAttribute('y', cy - half);
+    // ===== 색 표식 (결과 카드 막대·●/■, 범례) =====
+
+    // canvas의 CSS 크기에 맞춰 화소 크기를 정하고 CSS px 단위로 그릴 수 있게 한다
+    function beginMarkDraw(canvas) {
+      const cs = getComputedStyle(canvas);
+      const w = parseFloat(cs.width) || 0;
+      const h = parseFloat(cs.height) || 0;
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.max(1, Math.round(w * dpr));
+      canvas.height = Math.max(1, Math.round(h * dpr));
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(canvas.width / (w || 1), 0, 0, canvas.height / (h || 1), 0, 0);
+      return { ctx, w, h };
+    }
+
+    // data-mark: cold(●) / hot(■) / line-cold(실선) / line-hot(점선 8·4) / hatch(빗금 칸)
+    function drawMark(canvas) {
+      const { ctx, w, h } = beginMarkDraw(canvas);
+      if (!w || !h) return;
+      const kind = canvas.dataset.mark;
+      if (kind === 'cold') {
+        ctx.fillStyle = COLORS.cold;
+        ctx.beginPath();
+        ctx.arc(w / 2, h / 2, Math.min(w, h) / 2, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (kind === 'hot') {
+        ctx.fillStyle = COLORS.hot;
+        ctx.fillRect(0, 0, w, h);
+      } else if (kind === 'line-cold') {
+        ctx.fillStyle = COLORS.cold;
+        ctx.fillRect(0, 0, w, h);
+      } else if (kind === 'line-hot') {
+        ctx.fillStyle = COLORS.hot;
+        for (let x = 0; x < w; x += 12) ctx.fillRect(x, 0, Math.min(8, w - x), h);
+      } else if (kind === 'hatch') {
+        // 1px 테두리 + 안쪽 45° 빗금(간격 6, 굵기 2, 테두리 안쪽 오른쪽 아래 모서리에서 시작)
+        ctx.strokeStyle = COLORS.borderStrong;
+        hatchRect(ctx, 1, 1, w - 1, h - 1, 6, 2, (w - 1) + (h - 1) - Math.SQRT2);
+        ctx.lineWidth = 1;
+        ctx.strokeRect(0.5, 0.5, w - 1, h - 1);
       }
     }
 
-    // 커서 값 태그: 가로 중심은 커서, 플롯 좌우 끝을 넘지 않게 clamp
-    function placeCursorTag(cx, text) {
-      cursorTagText.textContent = text;
-      let textWidth = 0;
-      try {
-        textWidth = cursorTagText.getComputedTextLength();
-      } catch (e) {
-        textWidth = 0;
+    // 결과 행 세로 막대: 평소에는 행 색 막대, 동작 안 함이면 회색 점선(4 그리고 2 비움)
+    function drawRowBar(canvas, color, off) {
+      const { ctx, w, h } = beginMarkDraw(canvas);
+      if (!w || !h) return;
+      ctx.save();
+      roundRectPath(ctx, 0, 0, w, h, 2);
+      ctx.clip();
+      if (off) {
+        ctx.fillStyle = COLORS.borderStrong;
+        for (let y = 0; y < h; y += 6) ctx.fillRect(0, y, w, Math.min(4, h - y));
+      } else {
+        ctx.fillStyle = color;
+        ctx.fillRect(0, 0, w, h);
       }
-      if (!textWidth) textWidth = text.length * 7.5;
-      const w = Math.ceil(textWidth) + 20;
-      const half = w / 2;
-      const center = clamp(cx, PLOT.left + 2 + half, PLOT.left + PLOT.width - 2 - half);
-      cursorTagBox.setAttribute('x', center - half);
-      cursorTagBox.setAttribute('width', w);
-      cursorTagText.setAttribute('x', center);
+      ctx.restore();
+    }
+
+    function drawRowBars() {
+      drawRowBar(coldBar, COLORS.cold, coldRow.classList.contains('result-row--off'));
+      drawRowBar(hotBar, COLORS.hot, hotRow.classList.contains('result-row--off'));
+    }
+
+    function drawAllMarks() {
+      document.querySelectorAll('canvas[data-mark]').forEach(drawMark);
+      drawRowBars();
     }
 
     // ===== 화면 갱신 =====
@@ -1772,13 +1850,8 @@
       renderRow(coldRow, coldNum, coldSub, cold);
       renderRow(hotRow, hotNum, hotSub, hot);
 
-      // 그래프 커서·점·값 태그
-      const cx = xToPx(ratio);
-      cursor.setAttribute('x1', cx);
-      cursor.setAttribute('x2', cx);
-      placeDot(coldDot, ratio, cold);
-      placeDot(hotDot, ratio, hot);
-      placeCursorTag(cx, `${ratioText}배 · ${ampsText} A`);
+      // 그래프 커서·점·값 태그 (동적 레이어만 다시 그린다)
+      drawChartLive(ratio, cold, hot, `${ratioText}배 · ${ampsText} A`);
 
       // 드래그 중에는 낭독이 쏟아지지 않도록 aria 값은 손을 뗄 때(commit) 갱신한다
       if (!drag) updateSliderAria();
@@ -1791,7 +1864,10 @@
 
     function renderRow(row, numEl, subEl, t) {
       const off = !Number.isFinite(t);
+      const wasOff = row.classList.contains('result-row--off');
       row.classList.toggle('result-row--off', off);
+      // 동작 안 함 ↔ 동작으로 바뀔 때만 막대를 다시 그린다
+      if (off !== wasOff) drawRowBar(row === coldRow ? coldBar : hotBar, row === coldRow ? COLORS.cold : COLORS.hot, off);
       numEl.textContent = off ? '동작 안 함' : t.toFixed(4);
       subEl.textContent = off ? '부하율 1.10배 이하' : formatMinSec(t);
     }
@@ -1968,11 +2044,12 @@
     // ===== 그래프 탭·드래그로 부하율 지정 =====
     // 마우스·터치·펜 모두: 누르는 즉시 그 X 위치로, 끌면 방향과 관계없이 X 위치를 따라간다.
 
+    // 화면 좌표 → 그림 좌표(x) → 부하율 단계
     function stepsFromPointer(e) {
-      const ctm = chart.getScreenCTM();
-      if (!ctm) return null;
-      const pt = new DOMPoint(e.clientX, e.clientY).matrixTransform(ctm.inverse());
-      const frac = clamp((pt.x - PLOT.left) / PLOT.width, 0, 1);
+      if (!view.w) return null;
+      const rect = chartWrap.getBoundingClientRect();
+      const x = (e.clientX - rect.left - view.offX) / view.scale;
+      const frac = clamp((x - PLOT.left) / PLOT.width, 0, 1);
       const ratio = X_MIN * Math.pow(X_MAX / X_MIN, frac);
       return clamp(Math.round(ratio * RATIO_SCALE), RATIO_STEPS_MIN, RATIO_STEPS_MAX);
     }
@@ -2011,7 +2088,7 @@
 
     chartWrap.addEventListener('pointerup', endDragFor);
     chartWrap.addEventListener('pointercancel', endDragFor);
-    // 터치 시작 시 브라우저가 안쪽 요소(rect 등)에 자동으로 캡처를 걸고, setPointerCapture로 옮길 때
+    // 터치 시작 시 브라우저가 안쪽 요소(canvas)에 자동으로 캡처를 걸고, setPointerCapture로 옮길 때
     // 그 안쪽 요소의 lostpointercapture가 전파된다. chartWrap 자신의 캡처가 풀린 경우에만 정리한다.
     chartWrap.addEventListener('lostpointercapture', (e) => {
       if (e.target === chartWrap) endDragFor(e);
@@ -2316,14 +2393,34 @@
 
     // ===== 시작 =====
     updateInstallBar();
-    placePlotFrame();
-    drawStatic();
-    drawCurves();
     render();
+    drawAllMarks();
     layoutChart();
-    // 화면 회전·주소창 변화 등으로 그래프 영역 크기가 바뀌면 viewBox 높이를 다시 맞춘다
-    if ('ResizeObserver' in window) new ResizeObserver(layoutChart).observe(chartWrap);
-    else window.addEventListener('resize', layoutChart);
+    // 화면 회전·주소창 변화 등으로 그래프 영역 크기가 바뀌면 그림 높이를 다시 맞춘다.
+    // 결과 행 높이가 바뀌면(작은 화면 규칙, 가로 안내에서 복귀) 세로 막대를 다시 그린다.
+    if ('ResizeObserver' in window) {
+      new ResizeObserver(layoutChart).observe(chartWrap);
+      const barObserver = new ResizeObserver(drawRowBars);
+      barObserver.observe(coldBar);
+      barObserver.observe(hotBar);
+    } else {
+      window.addEventListener('resize', () => {
+        layoutChart();
+        drawRowBars();
+      });
+    }
+    // 화면 배율(devicePixelRatio)이 바뀌면(브라우저 확대·다른 모니터) 선명하게 다시 그린다
+    function watchPixelRatio() {
+      const query = window.matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`);
+      const onChange = () => {
+        if (query.removeEventListener) query.removeEventListener('change', onChange);
+        drawAllMarks();
+        layoutChart();
+        watchPixelRatio();
+      };
+      if (query.addEventListener) query.addEventListener('change', onChange);
+    }
+    watchPixelRatio();
 
     // 휴대폰 가로 회전 고정(screen.orientation.lock)은 쓰지 않는다:
     // 설치된 앱은 manifest의 orientation: portrait로 고정되고, 브라우저 탭에서는 전체 화면이 아니면 lock()이 거부된다.
