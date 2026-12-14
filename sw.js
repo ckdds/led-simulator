@@ -1,0 +1,122 @@
+// 반한시 특성(thermal.html) 서비스 워커
+// - 앱 셸을 미리 캐시해 오프라인에서도 열리게 한다.
+// - HTML(네비게이션)은 network-first(3초 제한), 그 외 앱 정적 파일은 cache-first.
+// - 주의: 아이콘·manifest·sw.js 외의 앱 셸 파일(thermal.html 등)을 바꿔 배포하면 반드시 CACHE_VERSION을 올린다.
+//   (아이콘·manifest는 cache-first라 이 파일들을 바꿀 때도 CACHE_VERSION을 올려야 새 파일이 반영된다.
+//    sw.js 자체는 브라우저가 바이트 비교로 갱신을 감지한다.)
+
+const CACHE_VERSION = 'v2';
+// 같은 출처(예: user.github.io)에 여러 배포본이 있어도 섞이지 않게 캐시 이름에 등록 범위(scope)를 넣는다.
+// 이전 버전 정리도 자기 scope 접두어가 붙은 캐시만 대상으로 한다.
+const CACHE_PREFIX = `ledsim-thermal|${self.registration.scope}|`;
+const CACHE_NAME = `${CACHE_PREFIX}${CACHE_VERSION}`;
+const NAV_TIMEOUT_MS = 3000;
+
+// 모든 경로는 sw.js 위치 기준 상대 경로 (하위 경로 배포 대응)
+const APP_SHELL = [
+  './thermal.html',
+  './manifest.webmanifest',
+  './icons/icon-192.png',
+  './icons/icon-512.png',
+  './icons/icon-maskable-512.png',
+  './icons/apple-touch-icon.png',
+];
+
+const SHELL_URLS = new Set(APP_SHELL.map((path) => new URL(path, self.location).href));
+
+function withoutHash(url) {
+  const u = new URL(url);
+  u.hash = '';
+  return u.href;
+}
+
+// 네비게이션만 쿼리 문자열을 떼고 캐시 키로 쓴다 (예: thermal.html?from=homescreen → thermal.html)
+function withoutSearch(url) {
+  const u = new URL(url);
+  u.search = '';
+  u.hash = '';
+  return u.href;
+}
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(CACHE_NAME)
+      // HTTP 캐시를 거치지 않고 새로 받아 저장한다
+      .then((cache) => cache.addAll(APP_SHELL.map((path) => new Request(path, { cache: 'reload' }))))
+      .then(() => self.skipWaiting())
+  );
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys()
+      .then((keys) => Promise.all(
+        keys
+          .filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME)
+          .map((key) => caches.delete(key))
+      ))
+      .then(() => self.clients.claim())
+  );
+});
+
+// 네비게이션: 네트워크 우선.
+// - 3초 안에 정상 응답(ok)이 오면 그 응답을 쓰고 캐시를 갱신한다.
+// - 시간 초과·네트워크 오류·!ok(404/5xx)이면 캐시가 있을 때 캐시로 응답한다.
+// - 캐시도 없으면 받은 응답(!ok 포함)을 그대로 주고, 시간 초과였다면 네트워크 결과를 계속 기다린다(오류면 오류 그대로).
+function handleNavigation(event, cacheKey) {
+  let cacheUpdate = Promise.resolve();
+  const network = fetch(event.request).then((response) => {
+    if (response.ok) {
+      // 페이지가 본문을 읽기 전에 복제해 둔다
+      const copy = response.clone();
+      cacheUpdate = caches.open(CACHE_NAME).then((cache) => cache.put(cacheKey, copy));
+    }
+    return response;
+  });
+  // 시간 초과로 캐시를 먼저 보여 줘도 늦게 온 응답으로 캐시는 갱신되도록 수명을 늘린다
+  event.waitUntil(network.then(() => cacheUpdate, () => undefined));
+
+  return (async () => {
+    let response = null;
+    try {
+      response = await Promise.race([
+        network,
+        new Promise((resolve) => setTimeout(() => resolve(null), NAV_TIMEOUT_MS)),
+      ]);
+    } catch (err) {
+      response = null;
+    }
+    if (response && response.ok) return response;
+    const cached = await caches.match(cacheKey, { cacheName: CACHE_NAME });
+    if (cached) return cached;
+    if (response) return response;
+    return network;
+  })();
+}
+
+// 정적 파일: 캐시 우선, 없으면 네트워크에서 받아 캐시에 넣는다
+async function handleStatic(event) {
+  const cache = await caches.open(CACHE_NAME);
+  const cached = await cache.match(event.request);
+  if (cached) return cached;
+  const response = await fetch(event.request);
+  if (response.ok) event.waitUntil(cache.put(event.request, response.clone()));
+  return response;
+}
+
+self.addEventListener('fetch', (event) => {
+  const { request } = event;
+  if (request.method !== 'GET') return;
+  if (new URL(request.url).origin !== self.location.origin) return;
+
+  if (request.mode === 'navigate') {
+    const key = withoutSearch(request.url);
+    // 이 앱의 페이지만 처리한다. 같은 폴더의 다른 페이지(prototype 등)는 브라우저 기본 동작에 맡긴다.
+    if (SHELL_URLS.has(key)) event.respondWith(handleNavigation(event, key));
+    return;
+  }
+
+  if (SHELL_URLS.has(withoutHash(request.url))) {
+    event.respondWith(handleStatic(event));
+  }
+});
