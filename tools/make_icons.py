@@ -1,116 +1,114 @@
-"""반한시 특성 PWA 아이콘 생성 스크립트.
+"""eTOR 앱 아이콘 생성 스크립트 (원본: tools/etor-icon-source.png, 1254x1254).
 
-사용법: python make_icons.py <출력 폴더>   (예: "C:/vs_project/led simulator/icons")
-생성: icon-192.png, icon-512.png (purpose any, 둥근 사각형),
-      icon-maskable-512.png (전면 배경, 그림은 가운데 안전 영역 안),
-      apple-touch-icon.png (180, 전면 배경, 투명 없음)
-그림: 시안 배경색(#1b1f24) 위에 로그-로그 축과 Cold 곡선(파랑) + 현재 위치 점(흰색).
-곡선은 thermal.html의 coldTime(τ=292.4922, k=1.1)을 그대로 써서 실제 모양과 같다.
+사용법: python tools/make_icons.py icons
+생성: etor-192.png, etor-512.png      purpose any. 원본의 둥근 사각형만 남기고 바깥 검정은 투명
+      etor-maskable-512.png           전면 배경. 그림 전체가 안전 영역(지름 80% 원) 안에 들어간다
+      etor-apple-180.png              전면 배경, 투명 없음 (모서리는 iOS가 자른다)
+
+아이콘을 또 바꿀 때는 파일 이름도 바꾼다. Chrome은 설치된 앱의 아이콘을 주소가 바뀌어야 새로 받는다.
 """
-import math
 import os
 import sys
 
-from PIL import Image, ImageDraw
+import numpy as np
+from PIL import Image
 
-BG = (27, 31, 36, 255)        # --bg #1b1f24
-AXIS = (107, 116, 128, 255)   # --axis #6b7480
-HATCH = (69, 76, 86, 255)     # --border-strong #454c56
-COLD = (77, 163, 255, 255)    # --cold #4da3ff
-WHITE = (232, 236, 241, 255)  # --text #e8ecf1
-SS = 4                        # 안티앨리어싱용 확대 배율
-
-TAU, K = 292.4922, 1.1
+SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'etor-icon-source.png')
+BOX = (9, 5, 1245, 1246)          # 원본에서 둥근 사각형이 차지하는 범위
+ART = (100, 268, 1152, 1112)      # 글자와 곡선이 있는 범위
+ART_CENTER = (625.5, 690)         # 글자 + 곡선의 가운데
+SAFE_RADIUS = 0.40                # maskable 안전 영역 반지름(한 변 대비)
 
 
-def cold_time(r):
-    i2 = r * r
-    p2 = K * K
-    if i2 <= p2:
-        return math.inf
-    return TAU * math.log(i2 / (i2 - p2))
+def blur(arr, radius):
+    """2차원 float 배열의 가우시안 흐림."""
+    half = int(radius * 3)
+    k = np.exp(-np.arange(-half, half + 1) ** 2 / (2 * radius * radius))
+    k /= k.sum()
+
+    def along(a):
+        padded = np.pad(a, ((0, 0), (half, half)), mode='edge')
+        return np.stack([np.convolve(row, k, mode='valid') for row in padded])
+
+    return along(along(np.asarray(arr, np.float64)).T).T
 
 
-def thick_polyline(draw, pts, width, color):
-    r = width / 2
-    for a, b in zip(pts, pts[1:]):
-        draw.line([a, b], fill=color, width=int(width))
-    for x, y in pts:
-        draw.ellipse([x - r, y - r, x + r, y + r], fill=color)
+def shape_mask(rgb):
+    """둥근 사각형 안쪽 = 1. 줄마다 검정이 아닌 첫/끝 화소 사이를 채운 뒤 경계를 다듬는다."""
+    lit = rgb.max(2) > 18
+    mask = np.zeros(lit.shape, np.float32)
+    for y in range(lit.shape[0]):
+        xs = np.where(lit[y])[0]
+        if len(xs) > 200:
+            mask[y, xs[0]:xs[-1] + 1] = 1
+    soft = blur(mask, 4)
+    return np.clip((soft - 0.62) * 4 + 0.5, 0, 1)  # 약 1px 안쪽으로
 
 
-def draw_art(draw, size, box):
-    """box = (left, top, right, bottom) 비율(0~1). 이 안에 축과 곡선을 그린다."""
-    s = size
-    l, t, r, b = (v * s for v in box)
-    w, h = r - l, b - t
-    stroke = s * 0.045
-
-    def x_px(ratio):  # X: 1~10배 로그
-        return l + math.log10(ratio) * w
-
-    def y_px(sec):    # Y: 1~1000초 로그 (아이콘에서는 위아래 범위를 좁혀 곡선을 크게)
-        sec = min(1000.0, max(1.0, sec))
-        return b - (math.log10(sec) / 3.0) * h
-
-    # 동작 안 함 구간(1.0~1.1배) 빗금 느낌의 세로 띠
-    hx = x_px(1.1)
-    draw.rectangle([l, t, hx, b], fill=HATCH)
-
-    # 축 (왼쪽, 아래)
-    ax = s * 0.022
-    draw.line([(l, t), (l, b)], fill=AXIS, width=int(ax))
-    draw.line([(l, b), (r, b)], fill=AXIS, width=int(ax))
-
-    # Cold 곡선
-    pts = []
-    n = 300
-    for i in range(n + 1):
-        ratio = 1.1 * (10 / 1.1) ** (i / n)
-        t_sec = cold_time(ratio * 1.0000001)
-        if math.isfinite(t_sec):
-            pts.append((x_px(ratio), y_px(t_sec)))
-    thick_polyline(draw, pts, stroke, COLD)
-
-    # 현재 위치 점 (부하율 2배)
-    cx, cy = x_px(2.0), y_px(cold_time(2.0))
-    rr = s * 0.055
-    draw.ellipse([cx - rr, cy - rr, cx + rr, cy + rr], fill=WHITE)
-    rr2 = rr * 0.55
-    draw.ellipse([cx - rr2, cy - rr2, cx + rr2, cy + rr2], fill=COLD)
+def art_alpha(rgb):
+    """글자·곡선 = 1, 남색 배경 = 0."""
+    a = np.clip((rgb.max(2) - 60) / 130, 0, 1)
+    keep = np.zeros_like(a)
+    x0, y0, x1, y1 = ART
+    keep[y0:y1, x0:x1] = 1
+    return a * keep
 
 
-def render(size, kind):
-    big = size * SS
-    img = Image.new('RGBA', (big, big), (0, 0, 0, 0))
-    d = ImageDraw.Draw(img)
-    if kind == 'any':
-        # 둥근 사각형 배경 (투명 모서리)
-        d.rounded_rectangle([0, 0, big - 1, big - 1], radius=int(big * 0.22), fill=BG)
-        box = (0.2, 0.2, 0.8, 0.78)
-    else:
-        # maskable / apple: 전면 배경. 그림은 지름 80% 안전 원 안 (정사각 0.217~0.783)
-        d.rectangle([0, 0, big, big], fill=BG)
-        box = (0.25, 0.25, 0.75, 0.73)
-    draw_art(d, big, box)
-    out = img.resize((size, size), Image.LANCZOS)
-    if kind != 'any':
-        out = out.convert('RGB')  # 투명 없음
-    return out
+def make_any(rgb, mask):
+    rgba = np.dstack([rgb, mask * 255]).round().astype(np.uint8)
+    im = Image.fromarray(rgba).crop(BOX)
+    side = max(im.size)
+    sq = Image.new('RGBA', (side, side), (0, 0, 0, 0))
+    sq.paste(im, ((side - im.width) // 2, (side - im.height) // 2))
+    return sq
 
 
-def main():
-    out_dir = sys.argv[1] if len(sys.argv) > 1 else 'icons'
-    os.makedirs(out_dir, exist_ok=True)
-    render(192, 'any').save(os.path.join(out_dir, 'icon-192.png'), optimize=True)
-    render(512, 'any').save(os.path.join(out_dir, 'icon-512.png'), optimize=True)
-    render(512, 'maskable').save(os.path.join(out_dir, 'icon-maskable-512.png'), optimize=True)
-    render(180, 'apple').save(os.path.join(out_dir, 'apple-touch-icon.png'), optimize=True)
-    for name in sorted(os.listdir(out_dir)):
-        p = os.path.join(out_dir, name)
-        with Image.open(p) as im:
-            print(name, im.size, im.mode, os.path.getsize(p), 'bytes')
+def make_background(rgb, mask, alpha):
+    """그림을 걷어 내고 주변 색으로 메운 남색 배경 (테두리 빛은 제외)."""
+    weight = (blur(mask, 30) > 0.97) * (blur(alpha, 10) < 0.01) * 1.0
+    den = blur(weight, 60)
+    out = np.dstack([blur(rgb[..., c] * weight, 60) / np.maximum(den, 1e-4) for c in range(3)])
+    inner = Image.fromarray(np.clip(out, 0, 255).round().astype(np.uint8))
+    return inner.crop((150, 150, 1104, 1104))
+
+
+def make_full_bleed(rgb, alpha, bg, scale, size=1024):
+    """전면 배경 위에 그림을 scale(한 변 대비 원본 배율)로 가운데에 놓는다."""
+    canvas = np.asarray(bg.resize((size, size), Image.LANCZOS)).astype(np.float32)
+    n = rgb.shape[0]
+    k = size * scale / n
+    # 출력 (x, y) → 원본 좌표
+    inv = (1 / k, 0, ART_CENTER[0] - size / 2 / k, 0, 1 / k, ART_CENTER[1] - size / 2 / k)
+
+    def warp(ch):
+        im = Image.fromarray(ch.astype(np.float32))
+        return np.asarray(im.transform((size, size), Image.AFFINE, inv, Image.BICUBIC))
+
+    a = np.clip(warp(alpha), 0, 1)[..., None]
+    art = np.dstack([warp(rgb[..., c]) for c in range(3)])
+    out = canvas * (1 - a) + art * a
+    return Image.fromarray(np.clip(out, 0, 255).round().astype(np.uint8))
+
+
+def main(out_dir):
+    rgb = np.asarray(Image.open(SRC).convert('RGB')).astype(np.float32)
+    mask, alpha = shape_mask(rgb), art_alpha(rgb)
+    bg = make_background(rgb, mask, alpha)
+
+    ys, xs = np.where(alpha > 0.5)
+    reach = np.hypot(xs - ART_CENTER[0], ys - ART_CENTER[1]).max() / rgb.shape[0]
+    safe_scale = SAFE_RADIUS / reach * 0.99
+    print(f'maskable 배율 {safe_scale:.3f}')
+
+    def save(im, name, size):
+        im.resize((size, size), Image.LANCZOS).save(os.path.join(out_dir, name), optimize=True)
+
+    rounded = make_any(rgb, mask)
+    save(rounded, 'etor-192.png', 192)
+    save(rounded, 'etor-512.png', 512)
+    save(make_full_bleed(rgb, alpha, bg, safe_scale), 'etor-maskable-512.png', 512)
+    save(make_full_bleed(rgb, alpha, bg, 1.0), 'etor-apple-180.png', 180)
 
 
 if __name__ == '__main__':
-    main()
+    main(sys.argv[1] if len(sys.argv) > 1 else 'icons')

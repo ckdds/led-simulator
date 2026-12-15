@@ -1,7 +1,7 @@
 /* LED Simulator 공통 스크립트 (thermal.html · led.html)
  *
  * 페이지에서 할 일
- *   1) <head>에서 동기로 불러온다: <script src="./app.js?v=6"></script> (?v= 값은 sw.js의 CACHE_VERSION과 함께 올림)
+ *   1) <head>에서 동기로 불러온다: <script src="./app.js?v=7"></script> (?v= 값은 sw.js의 CACHE_VERSION과 함께 올림)
  *      (beforeinstallprompt는 페이지 초기에 올 수 있으므로 본문보다 먼저 받아 둔다)
  *   2) 본문에 탭 바(.tabs__link), 설치 배너(#installBar, #installText, #installBtn, #installClose),
  *      휴대폰 가로 안내(.rotate-notice)를 둔다. 설치 방법 안내 시트(#installSheet)는 이 파일이 만든다.

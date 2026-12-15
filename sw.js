@@ -1,19 +1,19 @@
-// 반한시 특성·LED 사양(thermal.html, led.html) 서비스 워커
+// eTOR: 반한시 특성·LED 사양(thermal.html, led.html) 서비스 워커
 // - 앱 셸을 미리 캐시해 오프라인에서도 열리게 한다.
 // - HTML(네비게이션)은 network-first(3초 제한), 그 외 앱 정적 파일(app.css, app.js 등)은 cache-first.
 // - 주의: app.css·app.js(그리고 아이콘·manifest)를 바꿔 배포하면 반드시 CACHE_VERSION을 올린다.
 //   (cache-first라 올리지 않으면 설치 앱에서 옛 파일이 계속 쓰인다.)
 //   thermal.html·led.html만 바꿨다면 올리지 않아도 된다: 네비게이션은 network-first이고, 받을 때마다 캐시도 새 HTML로 덮어쓴다.
-// - 공통 파일 버전 쿼리: thermal.html·led.html은 app.css·app.js를 버전을 붙인 주소(./app.js?v=6)로 부른다.
+// - 공통 파일 버전 쿼리: thermal.html·led.html은 app.css·app.js를 버전을 붙인 주소(./app.js?v=7)로 부른다.
 //   HTML은 network-first라 새 배포의 첫 방문에도 새 HTML이 오는데, 같은 주소의 공통 파일은 cache-first라
-//   옛 파일이 섞여 실행되기 때문이다. 쿼리 값은 아래 ASSET_QUERY가 CACHE_VERSION에서 만든다(v6 → ?v=6).
+//   옛 파일이 섞여 실행되기 때문이다. 쿼리 값은 아래 ASSET_QUERY가 CACHE_VERSION에서 만든다(v7 → ?v=7).
 //   **CACHE_VERSION을 올리면 thermal.html·led.html의 <link>/<script> 주소 4곳의 ?v= 값도 같은 숫자로 함께 올린다.**
 //   (어긋나면 그 주소가 앱 셸에 없어 오프라인에서 공통 파일을 받지 못한다.)
 //   (아이콘·manifest는 cache-first라 이 파일들을 바꿀 때도 CACHE_VERSION을 올려야 새 파일이 반영된다.
 //    sw.js 자체는 브라우저가 바이트 비교로 갱신을 감지한다.)
 
 // v5는 한 번 배포됐다 되돌렸으므로 건너뛴다
-const CACHE_VERSION = 'v6';
+const CACHE_VERSION = 'v7';
 // 같은 출처(예: user.github.io)에 여러 배포본이 있어도 섞이지 않게 캐시 이름에 등록 범위(scope)를 넣는다.
 // 이전 버전 정리도 자기 scope 접두어가 붙은 캐시만 대상으로 한다.
 const CACHE_PREFIX = `ledsim-thermal|${self.registration.scope}|`;
@@ -29,10 +29,10 @@ const APP_SHELL = [
   `./app.css${ASSET_QUERY}`,
   `./app.js${ASSET_QUERY}`,
   './manifest.webmanifest',
-  './icons/icon-192.png',
-  './icons/icon-512.png',
-  './icons/icon-maskable-512.png',
-  './icons/apple-touch-icon.png',
+  './icons/etor-192.png',
+  './icons/etor-512.png',
+  './icons/etor-maskable-512.png',
+  './icons/etor-apple-180.png',
 ];
 
 const SHELL_URLS = new Set(APP_SHELL.map((path) => new URL(path, self.location).href));

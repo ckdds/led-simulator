@@ -947,3 +947,11 @@ y=0   ┌───────────────────────�
 - [ ] `sw.js`: `CACHE_VERSION = 'v6'`, `APP_SHELL`에 `./led.html`, `CACHE_PREFIX` 그대로, 주석 갱신
 - [ ] 오프라인에서 두 탭 오가기, 뒤로가기가 탭 사이를 오가지 않는지(브라우저 탭·Android 설치 앱)
 - [ ] 반한시 → LED → 반한시로 돌아왔을 때 부하율·정격이 그대로인지
+
+---
+
+## 16. 앱 이름·아이콘 변경 (2026-12-15, 사용자 요청) — 앞 절보다 우선
+
+- 앱 이름은 **eTOR**(manifest `name`·`short_name`, `apple-mobile-web-app-title`, 탭 제목 "eTOR - 반한시 특성" / "eTOR - LED 사양"). 화면 안 탭 이름 "반한시 특성 / LED 사양"은 그대로.
+- 아이콘은 사용자가 준 그림(`tools/etor-icon-source.png`)에서 `python tools/make_icons.py icons`로 만든다: `etor-192`, `etor-512`(바깥 투명), `etor-maskable-512`(안전 영역 안), `etor-apple-180`.
+- 아이콘을 바꿀 때는 파일 이름도 바꾼다(Chrome은 아이콘 주소가 바뀌어야 설치된 앱의 아이콘을 새로 받는다). 서비스 워커 캐시는 v7.
