@@ -1,8 +1,9 @@
 // 반한시 특성·LED 사양(thermal.html, led.html) 서비스 워커
 // - 앱 셸을 미리 캐시해 오프라인에서도 열리게 한다.
 // - HTML(네비게이션)은 network-first(3초 제한), 그 외 앱 정적 파일(app.css, app.js 등)은 cache-first.
-// - 주의: 아이콘·manifest·sw.js 외의 앱 셸 파일(thermal.html, led.html, app.css, app.js 등)을 바꿔 배포하면 반드시 CACHE_VERSION을 올린다.
-//   (app.css·app.js는 cache-first라 올리지 않으면 설치 앱에서 옛 파일이 계속 쓰인다.)
+// - 주의: app.css·app.js(그리고 아이콘·manifest)를 바꿔 배포하면 반드시 CACHE_VERSION을 올린다.
+//   (cache-first라 올리지 않으면 설치 앱에서 옛 파일이 계속 쓰인다.)
+//   thermal.html·led.html만 바꿨다면 올리지 않아도 된다: 네비게이션은 network-first이고, 받을 때마다 캐시도 새 HTML로 덮어쓴다.
 // - 공통 파일 버전 쿼리: thermal.html·led.html은 app.css·app.js를 버전을 붙인 주소(./app.js?v=6)로 부른다.
 //   HTML은 network-first라 새 배포의 첫 방문에도 새 HTML이 오는데, 같은 주소의 공통 파일은 cache-first라
 //   옛 파일이 섞여 실행되기 때문이다. 쿼리 값은 아래 ASSET_QUERY가 CACHE_VERSION에서 만든다(v6 → ?v=6).

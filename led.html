@@ -23,15 +23,20 @@
 <link rel="stylesheet" href="./app.css?v=6" />
 <script src="./app.js?v=6"></script>
 <style>
-  /* ===== LED 화면 토큰 (docs/design/led.md 7절, 크기는 b2497bf led-spec 기준) ===== */
+  /* ===== LED 화면 토큰 (docs/design/led.md 7절·13절, 크기는 b2497bf led-spec 기준) ===== */
   :root {
     --led-lamp: 44px;            /* LED canvas. 폭 < 360: 40px */
     --led-col-gap: 10px;         /* 폭 < 360: 8px */
     --led-row-pad-y: 14px;
     --led-row-pad-x: 16px;       /* 폭 < 360: 12px */
     --led-bar-h: 10px;           /* 패턴 막대 칸 높이 */
-    --led-bar-gap-top: 8px;
-    --led-phase-pad-x: 12px;
+    --led-bar-gap-top: 8px;      /* 이름 → 막대 */
+    --led-phase-pad-y: 10px;
+    --led-phase-pad-x: 12px;     /* 폭 < 360: 10px */
+    --led-go-w: 7px;             /* 행 오른쪽 ▶ (CSS 삼각형) 폭 */
+    --led-go-h: 10px;
+    --led-pop-w: 320px;          /* 알림창 카드 최대 폭 */
+    --led-pop-lamp: clamp(120px, 40vw, 160px); /* 알림창 LED canvas */
   }
 
   /* ===== 페이지: 세로 스크롤 허용, 탭 바는 위에 고정 ===== */
@@ -62,10 +67,12 @@
   }
 
   /* ===== 묶음 카드 (운전 시 / 트립 시): 행 사이 1px 구분선 ===== */
+  /* overflow: hidden — 첫·끝 행의 누름 배경이 카드 둥근 모서리 밖으로 나가지 않게 */
   .led-list {
     min-width: 0;
     margin: 0;
     padding: 0;
+    overflow: hidden;
     list-style: none;
     background: var(--surface);
     border: 1px solid var(--border);
@@ -76,54 +83,56 @@
     border-top: 1px solid var(--border);
   }
 
-  /* ===== 항목 행: [LED | 이름·설명·막대·안내] ===== */
+  /* ===== 항목 행 (button): [LED | 이름·막대 | ▶] ===== */
+  /* 안쪽의 화면 낭독용 숨김 글자(.visually-hidden)는 absolute + 1px + clip이라 자리를 차지하지 않는다.
+     행에 position: relative를 주지 않는다(주면 Chrome에서 글자 안티에일리어싱이 바뀌어 보이는 픽셀이 달라짐) */
   .led-row {
     display: grid;
-    grid-template-columns: var(--led-lamp) minmax(0, 1fr);
+    grid-template-columns: var(--led-lamp) minmax(0, 1fr) var(--led-go-w);
     column-gap: var(--led-col-gap);
-    align-items: start;
+    align-items: center;
+    width: 100%;
     min-width: 0;
+    min-height: var(--tap-min);
     padding: var(--led-row-pad-y) var(--led-row-pad-x);
+    border: 0;
+    border-radius: 0;
+    background: none;
+    color: var(--text);
+    text-align: left;
+    -webkit-appearance: none;
+    appearance: none;
   }
 
-  /* LED canvas를 이름+설명 두 줄(42px)의 가운데에 맞춘다 (44px이면 −1px, 40px이면 +1px) */
+  /* 누름: 행이 살짝 밝아진다 */
+  .led-row:active {
+    background: var(--surface-2);
+  }
+
+  /* 카드가 overflow: hidden이라 포커스 테두리를 안쪽에 그린다 */
+  .led-row:focus-visible {
+    outline-offset: -2px;
+  }
+
   .led-row__lamp {
     display: block;
     width: var(--led-lamp);
     height: var(--led-lamp);
-    margin-top: calc((42px - var(--led-lamp)) / 2);
   }
 
   .led-row__text {
+    display: block;
     min-width: 0;
   }
 
   .led-row__name {
-    margin: 0;
+    display: block;
     font-size: var(--fs-md);
     font-weight: 600;
     line-height: 22px;
     color: var(--text);
     word-break: keep-all;
     overflow-wrap: break-word;
-  }
-
-  .led-row__desc,
-  .led-note,
-  .led-group__lead {
-    margin: 0;
-    font-size: var(--fs-sm);
-    font-weight: 400;
-    line-height: 20px;
-    color: var(--text-sub);
-    word-break: keep-all;
-    overflow-wrap: break-word;
-  }
-
-  .led-row__desc b,
-  .led-group__lead b {
-    font-weight: 600;
-    color: var(--text);
   }
 
   /* 패턴 막대 (canvas): 8칸 = 3.2초 */
@@ -134,23 +143,14 @@
     margin-top: var(--led-bar-gap-top);
   }
 
-  /* 구분 불가 안내: 경고가 아닌 참고 정보라 보조 글자색 + 정보 아이콘 */
-  .led-note {
-    display: flex;
-    align-items: flex-start;
-    gap: 6px;
-    margin-top: 6px;
-  }
-
-  .led-note svg {
-    flex: 0 0 auto;
-    width: 16px;
-    height: 16px;
-    margin-top: 2px;
-  }
-
-  .led-note span {
-    min-width: 0;
+  /* 누를 수 있음 표시 ▶ (장식, CSS 삼각형) */
+  .led-row__go {
+    display: block;
+    width: 0;
+    height: 0;
+    border-top: calc(var(--led-go-h) / 2) solid transparent;
+    border-bottom: calc(var(--led-go-h) / 2) solid transparent;
+    border-left: var(--led-go-w) solid var(--text-sub);
   }
 
   /* ===== 결상 · 불평형 (R/S/T상 소그룹) ===== */
@@ -159,14 +159,21 @@
     padding: var(--led-row-pad-y) var(--led-row-pad-x);
   }
 
-  .led-group .led-row__name {
-    margin-bottom: 2px;
+  .led-group__title {
+    margin: 0;
+    font-size: var(--fs-md);
+    font-weight: 600;
+    line-height: 22px;
+    color: var(--text);
+    word-break: keep-all;
+    overflow-wrap: break-word;
   }
 
   .led-phases {
     min-width: 0;
     margin: 10px 0 0;
-    padding: 0 var(--led-phase-pad-x);
+    padding: 0;
+    overflow: hidden;
     list-style: none;
     background: var(--bg);
     border: 1px solid var(--border);
@@ -178,7 +185,75 @@
   }
 
   .led-phases .led-row {
-    padding: 10px 0;
+    padding: var(--led-phase-pad-y) var(--led-phase-pad-x);
+  }
+
+  /* ===== 알림창: LED 하나가 실제 속도로 깜박인다 (가운데 카드) ===== */
+  .led-pop {
+    width: min(var(--led-pop-w), calc(100vw - 2 * var(--page-pad) - 16px));
+    max-width: none;
+    margin: auto;
+    padding: 0;
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-lg);
+  }
+
+  .led-pop::backdrop {
+    background: var(--backdrop);
+  }
+
+  .led-pop__inner {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: var(--space-1) var(--space-1) var(--space-5);
+  }
+
+  .led-pop__head {
+    display: flex;
+    justify-content: flex-end;
+    align-self: stretch;
+  }
+
+  .led-pop__close {
+    display: grid;
+    place-items: center;
+    width: var(--tap-min);
+    height: var(--tap-min);
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-md);
+    background: none;
+    color: var(--text-sub);
+  }
+
+  .led-pop__close:active {
+    background: var(--surface-pressed);
+  }
+
+  .led-pop__close svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .led-pop__lamp {
+    display: block;
+    width: var(--led-pop-lamp);
+    height: var(--led-pop-lamp);
+  }
+
+  .led-pop__name {
+    margin: var(--space-3) 0 0;
+    padding: 0 var(--space-4);
+    font-size: var(--fs-xl);
+    font-weight: 700;
+    line-height: 28px;
+    text-align: center;
+    color: var(--text);
+    word-break: keep-all;
+    overflow-wrap: break-word;
   }
 
   /* ===== 반응형 ===== */
@@ -188,6 +263,14 @@
       --led-col-gap: 8px;
       --led-row-pad-x: 12px;
       --led-phase-pad-x: 10px;
+    }
+  }
+
+  /* 휴대폰 가로: 공통 시트처럼 알림창도 숨긴다(가로 안내만 보임). 깜박임은 스크립트가 멈춘다 */
+  @media (orientation: landscape) and (max-height: 500px) {
+    .led-pop[open],
+    .led-pop::backdrop {
+      display: none;
     }
   }
 </style>
@@ -218,6 +301,23 @@
     </main>
   </div>
 
+  <!-- 알림창: 누른 행의 LED 하나를 실제 속도로 깜박여 보여 준다 (docs/design/led.md 13절) -->
+  <dialog class="led-pop" id="ledPop" aria-labelledby="ledPopName" aria-describedby="ledPopDesc">
+    <div class="led-pop__inner">
+      <div class="led-pop__head">
+        <button type="button" class="led-pop__close tap" id="ledPopClose" aria-label="닫기" autofocus>
+          <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+            <path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+          </svg>
+        </button>
+      </div>
+      <canvas class="led-pop__lamp" id="ledPopLamp" aria-hidden="true"></canvas>
+      <h2 class="led-pop__name" id="ledPopName"></h2>
+      <!-- 화면 낭독용 패턴 설명 (화면에는 보이지 않음) -->
+      <p class="visually-hidden" id="ledPopDesc"></p>
+    </div>
+  </dialog>
+
   <!-- 휴대폰 가로 상태 안내 (CSS로만 표시) -->
   <div class="rotate-notice">
     <svg class="rotate-notice__icon" viewBox="0 0 88 88" aria-hidden="true" focusable="false">
@@ -232,35 +332,36 @@
   </div>
 
   <script>
-    // LED 사양 화면 (docs/design/led.md). 정지 그림만 보여 준다(점멸 애니메이션·시계 없음).
-    // 사양 데이터·문구·LED 색·렌즈 그리기·막대 그리기는 사용자 승인분(되돌린 커밋 b2497bf의 led-spec.js)에서 가져왔다.
+    // LED 사양 화면 (docs/design/led.md, 13절이 우선).
+    // 목록은 정지 그림(램프·패턴 막대). 행을 누르면 알림창에서 LED 하나를 실제 속도(0.4초 × 8칸)로 깜박인다.
+    // 사양 데이터·LED 색·렌즈 그리기·막대 그리기·칸 시계는 사용자 승인분(되돌린 커밋 b2497bf의 led-spec.js)에서 가져왔다.
 
     // 공통 스크립트(app.js) 초기화
     if (window.ledsimApp) window.ledsimApp.init();
 
     // ===== 사양 데이터 (이 표가 사양의 단일 출처. 사양이 바뀌면 여기만 고친다) =====
-    const LED_SLOTS = 8; // 3.2초 = 0.4초 × 8칸
-    // 패턴 문자: G 녹색, R 적색, Y 노란색, - 꺼짐.
-    // desc·lead의 <b>…</b>는 강조 표시일 뿐 HTML로 넣지 않는다: richText()가 글자 노드와 <b> 요소로 만든다(textContent)
+    const LED_SLOT_MS = 400;   // 한 칸
+    const LED_SLOTS = 8;       // 3.2초 = 8칸
+    const LED_CYCLE_MS = LED_SLOT_MS * LED_SLOTS;
+    // 패턴 문자: G 녹색, R 적색, Y 노란색, - 꺼짐
+    // desc·note: 화면 낭독 전용 설명(화면에는 보이지 않음). 문구는 b2497bf의 desc/note를 <b> 없이 평문으로 옮겼다.
+    // 소그룹의 note는 그 안의 모든 상 행에 붙는다.
     const LED_SPEC = [
       { id: 'run', title: '운전 시', items: [
-        { name: '정상 운전', desc: '<b>녹색</b> 계속 켜짐', pattern: 'GGGGGGGG' },
-        { name: '과전류 · 결상 · 불평형 알람', desc: '<b>적색</b> 0.4초 켜짐 · 0.4초 꺼짐 반복', pattern: 'R-R-R-R-',
+        { name: '정상 운전', desc: '녹색 계속 켜짐', pattern: 'GGGGGGGG' },
+        { name: '과전류 · 결상 · 불평형 알람', desc: '적색 0.4초 켜짐 · 0.4초 꺼짐 반복', pattern: 'R-R-R-R-',
           note: '세 알람은 LED 표시가 같아 LED만으로는 구분할 수 없어요' },
-        { name: '부족전류', desc: '<b>녹색</b> 0.4초 켜짐 · 0.4초 꺼짐 반복', pattern: 'G-G-G-G-' },
+        { name: '부족전류', desc: '녹색 0.4초 켜짐 · 0.4초 꺼짐 반복', pattern: 'G-G-G-G-' },
       ]},
       { id: 'trip', title: '트립 시', items: [
-        { name: '과전류', desc: '<b>적색</b> 계속 켜짐', pattern: 'RRRRRRRR' },
-        { name: '구속', desc: '<b>노란색</b> 계속 켜짐', pattern: 'YYYYYYYY' },
-        { group: '결상 · 불평형',
-          lead: '<b>녹색 횟수</b>로 상을 구분해요 (1회 R · 2회 S · 3회 T)',
-          note: '결상과 불평형은 LED로 구분되지 않아요',
-          items: [
-            { name: 'R상', desc: '3.2초마다 <b>녹색 1회</b> · 나머지 적색', pattern: 'GRRRRRRR' },
-            { name: 'S상', desc: '3.2초마다 <b>녹색 2회</b> · 나머지 적색', pattern: 'GRGRRRRR' },
-            { name: 'T상', desc: '3.2초마다 <b>녹색 3회</b> · 나머지 적색', pattern: 'GRGRGRRR' },
-          ]},
-        { name: '역상', desc: '<b>적색</b> 0.4초 · <b>녹색</b> 0.4초 번갈아 (꺼짐 없음)', pattern: 'RGRGRGRG' },
+        { name: '과전류', desc: '적색 계속 켜짐', pattern: 'RRRRRRRR' },
+        { name: '구속', desc: '노란색 계속 켜짐', pattern: 'YYYYYYYY' },
+        { group: '결상 · 불평형', note: '결상과 불평형은 LED로 구분되지 않아요', items: [
+          { name: 'R상', desc: '3.2초마다 녹색 1회 · 나머지 적색', pattern: 'GRRRRRRR' },
+          { name: 'S상', desc: '3.2초마다 녹색 2회 · 나머지 적색', pattern: 'GRGRRRRR' },
+          { name: 'T상', desc: '3.2초마다 녹색 3회 · 나머지 적색', pattern: 'GRGRGRRR' },
+        ]},
+        { name: '역상', desc: '적색 0.4초 · 녹색 0.4초 번갈아 (꺼짐 없음)', pattern: 'RGRGRGRG' },
       ]},
     ];
 
@@ -270,24 +371,20 @@
       R: { hi: '#ffb3b3', core: '#ff3b3b', edge: '#c41a1a', glow: 'rgba(255,59,59,0.45)', glowClear: 'rgba(255,59,59,0)' },
       G: { hi: '#b6ffc9', core: '#2fdc5f', edge: '#179a3c', glow: 'rgba(47,220,95,0.45)', glowClear: 'rgba(47,220,95,0)' },
       Y: { hi: '#fff2b0', core: '#ffd21f', edge: '#c99a00', glow: 'rgba(255,210,31,0.45)', glowClear: 'rgba(255,210,31,0)' },
+      off: { lens: '#2b3038', rim: '#454c56', shine: 'rgba(255,255,255,0.08)' },
     };
     const BAR_COLORS = { R: '#ff3b3b', G: '#2fdc5f', Y: '#ffd21f', '-': '#2b3038' };
     // 꺼짐 칸 테두리: 카드 배경(#20242b) 위에서 꺼짐 칸 모양이 보이도록 (b2497bf 꺼짐 렌즈 테두리와 같은 색)
     const BAR_OFF_LINE = '#454c56';
-    const BAR = { cellH: 10, gap: 2, radius: 2 };
+    const BAR = { gap: 2, radius: 2 }; // 칸 높이는 canvas 높이(CSS --led-bar-h)를 그대로 쓴다
     const LED_GEOM = { size: 44, lensR: 13, glowInnerR: 11, glowR: 22 };
     const LED_GEOM_COMPACT = { size: 40, lensR: 12, glowInnerR: 10, glowR: 20 }; // 폭 < 360
     // 렌즈 하이라이트 중심: 44px 기준 (18, 17) = 중심에서 (−4, −5)
     const HI_DX = -4;
     const HI_DY = -5;
-    // 두 색 LED(결상·불평형, 역상): 왼쪽 반 적색, 오른쪽 반 녹색, 가운데 투명 틈
+    // 목록의 두 색 램프(결상·불평형, 역상): 왼쪽 반 적색, 오른쪽 반 녹색, 가운데 투명 틈
     const LAMP_ORDER = ['R', 'Y', 'G'];
     const LAMP_SPLIT_GAP = 1.5;
-
-    const ICON_INFO = '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">'
-      + '<circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.5"/>'
-      + '<path d="M8 7.3v4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>'
-      + '<circle cx="8" cy="4.9" r="0.95" fill="currentColor"/></svg>';
 
     // ===== 사양 검증 =====
     const PATTERN_RE = new RegExp('^[GRY-]{' + LED_SLOTS + '}$');
@@ -309,49 +406,44 @@
       return node;
     }
 
-    // "<b>녹색</b> 계속 켜짐" → 글자 노드 + <b> 요소. 그 밖의 꺾쇠 글자는 HTML로 해석하지 않고 글자 그대로 넣는다
-    function richText(tag, className, markup) {
-      const node = el(tag, className);
-      String(markup).split(/<b>(.*?)<\/b>/).forEach((part, i) => {
-        if (!part) return;
-        if (i % 2 === 1) {
-          const b = document.createElement('b');
-          b.textContent = part;
-          node.appendChild(b);
-        } else {
-          node.appendChild(document.createTextNode(part));
-        }
-      });
-      return node;
+    // 화면 낭독용 패턴 설명: "적색 0.4초 켜짐, 0.4초 꺼짐 반복. 세 알람은 …" (가운뎃점은 쉼표로 읽히게 바꾼다)
+    function speechText(desc, note) {
+      const parts = [desc, note].filter(Boolean).map((s) => s.replace(/ · /g, ', '));
+      return parts.join('. ');
     }
 
-    // 구분 불가 안내: 정보 아이콘(고정 SVG) + 문구(textContent)
-    function noteEl(text) {
-      const p = el('p', 'led-note');
-      p.insertAdjacentHTML('afterbegin', ICON_INFO);
-      const span = el('span');
-      span.textContent = text;
-      p.appendChild(span);
-      return p;
-    }
+    let rowSeq = 0;
 
-    // 행 하나: [LED canvas | 이름(h3/h4) · 설명 · 막대 canvas · 안내]
-    function buildRow(item, headingTag) {
+    // 행 하나 (button): [LED canvas | 이름 · 막대 canvas | ▶ | 숨김 설명]. 누르면 알림창을 연다.
+    // popName: 알림창 제목이자 버튼의 접근 이름(소그룹의 상은 "결상 · 불평형 R상"처럼 소그룹 이름을 붙인다)
+    // note: 구분 불가 안내(소그룹이면 소그룹의 note)
+    function buildRow(item, popName, note) {
       checkPattern(item);
-      const row = el('div', 'led-row');
+      const speech = speechText(item.desc, note);
+      const row = el('button', 'led-row tap');
+      row.type = 'button';
+      row.setAttribute('aria-haspopup', 'dialog');
+      row.setAttribute('aria-controls', 'ledPop');
+      row.setAttribute('aria-label', popName);
+      // 패턴 설명은 화면에 보이지 않는 글자로 넣고 버튼 설명(aria-describedby)으로 잇는다
+      const sr = el('span', 'visually-hidden');
+      sr.id = 'ledRowDesc-' + (++rowSeq);
+      sr.textContent = speech;
+      row.setAttribute('aria-describedby', sr.id);
       const lamp = el('canvas', 'led-row__lamp');
       lamp.setAttribute('aria-hidden', 'true');
       lamp.dataset.lamp = lampColors(item.pattern).join('');
-      const text = el('div', 'led-row__text');
-      const name = el(headingTag, 'led-row__name');
+      const text = el('span', 'led-row__text');
+      const name = el('span', 'led-row__name');
       name.textContent = item.name;
-      const desc = richText('p', 'led-row__desc', item.desc);
       const bar = el('canvas', 'led-row__bar');
       bar.setAttribute('aria-hidden', 'true');
       bar.dataset.pattern = item.pattern;
-      text.append(name, desc, bar);
-      if (item.note) text.appendChild(noteEl(item.note));
-      row.append(lamp, text);
+      text.append(name, bar);
+      const go = el('span', 'led-row__go');
+      go.setAttribute('aria-hidden', 'true');
+      row.append(lamp, text, go, sr);
+      row.addEventListener('click', () => openPop(row, popName, item.pattern, speech));
       return row;
     }
 
@@ -371,10 +463,10 @@
         for (const item of group.items) {
           const li = el('li');
           if (item.items) {
-            // 소그룹: 제목 + 안내 2문장 + R/S/T상 행 카드
+            // 소그룹: 제목 + R/S/T상 행 카드
             const subId = 'ledSub-' + group.id;
             li.className = 'led-group';
-            const h3 = el('h3', 'led-row__name');
+            const h3 = el('h3', 'led-group__title');
             h3.id = subId;
             h3.textContent = item.group;
             const phases = el('ul', 'led-phases');
@@ -382,12 +474,12 @@
             phases.setAttribute('aria-labelledby', subId);
             for (const sub of item.items) {
               const subLi = el('li');
-              subLi.appendChild(buildRow(sub, 'h4'));
+              subLi.appendChild(buildRow(sub, item.group + ' ' + sub.name, item.note));
               phases.appendChild(subLi);
             }
-            li.append(h3, richText('p', 'led-group__lead', item.lead), noteEl(item.note), phases);
+            li.append(h3, phases);
           } else {
-            li.appendChild(buildRow(item, 'h3'));
+            li.appendChild(buildRow(item, item.name, item.note));
           }
           ul.appendChild(li);
         }
@@ -434,6 +526,17 @@
       ctx.arc(x, y, r, 0, Math.PI * 2);
     }
 
+    // LED 기하를 canvas 크기에 맞춘다: 44(폭 < 43이면 40) 기준 좌표계로 늘려 그린다
+    function ledSpace(fit) {
+      const { ctx, w } = fit;
+      const geom = w < LED_GEOM.size - 1 ? LED_GEOM_COMPACT : LED_GEOM;
+      const s = w / geom.size;
+      ctx.scale(s, s);
+      const c = geom.size / 2;
+      const k = geom.size / LED_GEOM.size;
+      return { ctx, geom, c, hx: c + HI_DX * k, hy: c + HI_DY * k };
+    }
+
     // 켜진 LED 한 개: 발광 → 렌즈 → 가장자리 (b2497bf drawLed의 켜짐 그림)
     function paintLitLed(ctx, geom, c, hx, hy, col) {
       const glow = ctx.createRadialGradient(c, c, geom.glowInnerR, c, c, geom.glowR);
@@ -457,18 +560,27 @@
       ctx.stroke();
     }
 
-    // LED 램프: 한 색이면 그 색으로 켜진 LED, 두 색이면 왼쪽·오른쪽 반씩 나눠 그리고 가운데를 투명하게 비운다
+    // 꺼진 LED: 색 없는 렌즈 + 테두리 + 작은 반사광 (b2497bf drawLed의 꺼짐 그림)
+    function paintOffLed(ctx, geom, c, hx, hy) {
+      const off = LED_COLORS.off;
+      circle(ctx, c, c, geom.lensR);
+      ctx.fillStyle = off.lens;
+      ctx.fill();
+      circle(ctx, c, c, geom.lensR - 0.5);
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = off.rim;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(hx, hy, 2.5, 1.5, 0, 0, Math.PI * 2);
+      ctx.fillStyle = off.shine;
+      ctx.fill();
+    }
+
+    // 목록 램프(정지 그림): 한 색이면 그 색으로 켜진 LED, 두 색이면 왼쪽·오른쪽 반씩 나눠 그리고 가운데를 투명하게 비운다
     function drawLamp(canvas) {
       const fit = fitCanvas(canvas);
       if (!fit) return;
-      const { ctx, w } = fit;
-      const geom = w < LED_GEOM.size - 1 ? LED_GEOM_COMPACT : LED_GEOM;
-      const s = w / geom.size;
-      ctx.scale(s, s);
-      const c = geom.size / 2;
-      const k = geom.size / LED_GEOM.size;
-      const hx = c + HI_DX * k;
-      const hy = c + HI_DY * k;
+      const { ctx, geom, c, hx, hy } = ledSpace(fit);
       const colors = (canvas.dataset.lamp || '').split('').filter((x) => LED_COLORS[x]);
       if (!colors.length) return;
       if (colors.length === 1) {
@@ -492,21 +604,32 @@
       ctx.restore();
     }
 
-    // 패턴 막대: 8칸(칸 사이 2px, 높이 10, 모서리 2). 꺼짐 칸은 어두운 칸 + 1px 테두리 (b2497bf drawBar, 지금 칸 표시 없음)
+    // 알림창 LED: 한 칸의 상태(G/R/Y = 그 색으로 켜짐, 그 밖 = 꺼짐) 하나로 그린다. 그렸으면 true
+    function drawLed(canvas, st) {
+      const fit = fitCanvas(canvas);
+      if (!fit) return false;
+      const { ctx, geom, c, hx, hy } = ledSpace(fit);
+      if (st === 'R' || st === 'G' || st === 'Y') paintLitLed(ctx, geom, c, hx, hy, LED_COLORS[st]);
+      else paintOffLed(ctx, geom, c, hx, hy);
+      canvas.dataset.led = st;
+      return true;
+    }
+
+    // 패턴 막대: 8칸(칸 사이 2px, 높이 = canvas 높이 10, 모서리 2). 꺼짐 칸은 어두운 칸 + 1px 테두리 (b2497bf drawBar, 지금 칸 표시 없음)
     function drawBar(canvas) {
       const fit = fitCanvas(canvas);
       if (!fit) return;
-      const { ctx, w } = fit;
+      const { ctx, w, h } = fit;
       const pattern = canvas.dataset.pattern || '';
       const cellW = (w - BAR.gap * (LED_SLOTS - 1)) / LED_SLOTS;
       for (let i = 0; i < LED_SLOTS; i++) {
         const st = BAR_COLORS[pattern[i]] ? pattern[i] : '-';
         const x = i * (cellW + BAR.gap);
-        roundRectPath(ctx, x, 0, cellW, BAR.cellH, BAR.radius);
+        roundRectPath(ctx, x, 0, cellW, h, BAR.radius);
         ctx.fillStyle = BAR_COLORS[st];
         ctx.fill();
         if (st === '-') {
-          roundRectPath(ctx, x + 0.5, 0.5, cellW - 1, BAR.cellH - 1, BAR.radius - 0.5);
+          roundRectPath(ctx, x + 0.5, 0.5, cellW - 1, h - 1, BAR.radius - 0.5);
           ctx.lineWidth = 1;
           ctx.strokeStyle = BAR_OFF_LINE;
           ctx.stroke();
@@ -519,26 +642,301 @@
       document.querySelectorAll('canvas[data-pattern]').forEach(drawBar);
     }
 
+    // ===== 알림창 =====
+    const pop = document.getElementById('ledPop');
+    const popLamp = document.getElementById('ledPopLamp');
+    const popName = document.getElementById('ledPopName');
+    const popDesc = document.getElementById('ledPopDesc');
+    const popClose = document.getElementById('ledPopClose');
+    // 열린 직후 이 시간(ms) 동안은 배경 탭으로 닫지 않는다: 행을 빠르게 두 번 누르면 두 번째 탭이 배경에 떨어지기 때문
+    const POP_BACKDROP_GUARD_MS = 300;
+    let popOpenedAt = -Infinity;
+    const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const landscapeQuery = window.matchMedia('(orientation: landscape) and (max-height: 500px)');
+    let popPattern = '--------';
+    let popOpener = null;
+    let popPressOutside = false;
+    let popResizeObserver = null;
+
+    // ===== 시계: 0.4초 칸 시계 (b2497bf) =====
+    // slot = floor(((now − t0) mod 3200) / 400). 멈춘 동안(탭 숨김·휴대폰 가로·닫힘)은 frozenAt에 흐른 시간을 붙잡아 둔다.
+    // rAF는 칸이 바뀔 때만 다시 그리고, 알림창이 열려 있고 보일 때만 돈다.
+    const defaultNow = () => performance.now();
+    let nowFn = defaultNow;
+    let t0 = 0;               // 0칸 시작 시각
+    let frozenAt = null;      // 멈춘 동안 그때까지 흐른 시간(ms). null이면 시계가 흐르는 중
+    let lastSlot = -1;
+    let drawnState = null;    // 지금 그려진 LED 상태(같으면 다시 그리지 않음)
+    let rafId = 0;
+
+    function elapsedMs() {
+      return frozenAt !== null ? frozenAt : nowFn() - t0;
+    }
+
+    // 움직임 줄이기면 깜박이지 않고 0칸 모습으로 멈춘다
+    function currentSlot() {
+      if (reducedMotionQuery.matches) return 0;
+      const e = elapsedMs();
+      const m = ((e % LED_CYCLE_MS) + LED_CYCLE_MS) % LED_CYCLE_MS;
+      return Math.min(LED_SLOTS - 1, Math.max(0, Math.floor(m / LED_SLOT_MS)));
+    }
+
+    // force: 열기·크기 변화 때 다시 그림. 아니면 칸이 바뀌었고 LED 상태가 달라졌을 때만 그린다
+    function render(force) {
+      if (!pop.open) return;
+      const slot = currentSlot();
+      if (!force && slot === lastSlot) return;
+      lastSlot = slot;
+      const st = popPattern[slot];
+      if (force || drawnState !== st) drawnState = drawLed(popLamp, st) ? st : null;
+    }
+
+    function frame() {
+      rafId = 0;
+      if (!isRunning()) {
+        // 실행 조건이 바뀌었는데 change 이벤트가 아직(또는 끝내) 오지 않은 경우: 여기서 바뀐 것으로 처리한다.
+        // (Chrome은 rAF 안에서 matchMedia(...).matches를 읽으면 값이 먼저 갱신되어 change 이벤트가 오지 않을 수 있다)
+        // 움직임 줄이기면 0칸으로 정지, 탭 숨김·가로면 그때까지 흐른 시간을 붙잡아 둔다.
+        onRunConditionChange();
+        return;
+      }
+      render(false);
+      rafId = requestAnimationFrame(frame);
+    }
+
+    function isRunning() {
+      return pop.open && !reducedMotionQuery.matches && !landscapeQuery.matches && !document.hidden;
+    }
+
+    // 알림창 열림·탭 숨김·가로·움직임 줄이기에 맞춰 시계를 멈추거나 이어서 돌리고, rAF 루프를 켜거나 끈다
+    function syncClock() {
+      const run = isRunning();
+      if (!run && frozenAt === null) {
+        frozenAt = nowFn() - t0;
+      } else if (run && frozenAt !== null) {
+        // 멈춘 칸에서 이어서: 멈춰 있던 시간만큼 t0를 뒤로 옮긴다
+        t0 = nowFn() - frozenAt;
+        frozenAt = null;
+      }
+      if (run && !rafId) rafId = requestAnimationFrame(frame);
+      if (!run && rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    }
+
+    // ===== 뒤로가기 =====
+    // 열 때 history 기록을 하나 넣는다(주소는 그대로). 휴대폰 뒤로가기 한 번 = 알림창만 닫힘.
+    // - popstate로 우리 기록에서 벗어나면 알림창을 닫는다(이때는 history를 다시 건드리지 않음).
+    // - ✕·Esc·배경·CloseWatcher로 닫히면, 우리 기록이 맨 위일 때만 history.back()으로 지운다.
+    // - back()이 끝나기(popstate) 전에 다시 열면 기다렸다가 기록을 넣는다(pushAfterBack).
+    // - 그 사이 탭을 누르면 back()이 끝난 뒤 이동한다(이동 중인 back과 location.replace가 겹치지 않게).
+    // 기록 모양: history.state = { ledsimLedPop: '<고유 토큰>' }. 다른 키·다른 토큰의 popstate는 건드리지 않는다.
+    const HIST_KEY = 'ledsimLedPop';
+    let histToken = null;     // 우리가 넣었고 아직 history에 있는 기록의 토큰
+    let backPending = false;  // 우리가 부른 history.back()의 popstate를 기다리는 중
+    let backTimer = 0;
+    let pushAfterBack = false;
+    let pendingTabUrl = null;
+
+    function stateToken() {
+      const st = history.state;
+      return st && typeof st === 'object' && typeof st[HIST_KEY] === 'string' ? st[HIST_KEY] : null;
+    }
+
+    function pushEntry() {
+      const token = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+      try {
+        history.pushState({ [HIST_KEY]: token }, '');
+        histToken = token;
+      } catch (e) {
+        // pushState 실패(호출 횟수 제한 등): 뒤로가기 처리 없이 알림창만 쓴다
+        histToken = null;
+      }
+    }
+
+    // 우리가 부른 back()이 끝남(popstate) 또는 1초 대기 시간이 지남(fromTimer): 기다리던 기록을 넣거나, 기다리던 탭 이동을 한다
+    function settleBack(fromTimer) {
+      backPending = false;
+      clearTimeout(backTimer);
+      if (pendingTabUrl) {
+        const url = pendingTabUrl;
+        pendingTabUrl = null;
+        location.replace(url);
+        return;
+      }
+      if (pushAfterBack) {
+        pushAfterBack = false;
+        if (!pop.open) return;
+        // 시간이 지나 풀었는데 맨 위가 아직 우리 기록이면(back이 되지 않음) 새로 넣지 않고 그 기록을 다시 쓴다
+        const top = fromTimer ? stateToken() : null;
+        if (top) histToken = top;
+        else pushEntry();
+      }
+    }
+
+    // 새로고침·복원으로 시작했는데 맨 위가 예전 우리 기록이면 그 기록을 이어받는다.
+    // 다음에 열 때 새로 넣지 않고 다시 쓰고, 닫을 때 back()으로 지우므로 "헛 뒤로가기" 기록이 남지 않는다.
+    histToken = stateToken();
+
+    window.addEventListener('popstate', () => {
+      if (backPending) {
+        settleBack(false);
+        return;
+      }
+      // 사용자 뒤로가기: 우리 기록을 벗어났으면 알림창을 닫는다. 기록을 먼저 비워 close 처리에서 back()을 부르지 않게 한다
+      if (histToken && stateToken() !== histToken) {
+        histToken = null;
+        if (pop.open) pop.close();
+      }
+    });
+
+    // back() 대기 중 탭 누름: 기본 이동(app.js의 location.replace)을 막고 back()이 끝난 뒤 이동한다.
+    // 캡처 단계라 app.js(문서 버블 단계)보다 먼저 실행되며, app.js는 defaultPrevented면 아무것도 하지 않는다.
+    document.addEventListener('click', (e) => {
+      const link = e.target && e.target.closest ? e.target.closest('a.tabs__link') : null;
+      if (!link) return;
+      if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      if (link.getAttribute('aria-current') === 'page') return;
+      // 닫혔지만 close 이벤트가 아직 오지 않음(또는 새로고침으로 이어받은 기록이 남음):
+      // 기록 정리(back)를 지금 시작하고, 이동은 back이 끝난 뒤에 해서 둘이 겹치지 않게 한다
+      if (!pop.open && histToken) onPopClosed();
+      if (!backPending) return;
+      e.preventDefault();
+      pendingTabUrl = link.href;
+    }, true);
+
+    // ===== 열기·닫기 =====
+    function openPop(opener, name, pattern, speech) {
+      if (pop.open) return;
+      popOpener = opener;
+      popPattern = pattern;
+      popName.textContent = name;
+      popDesc.textContent = speech || '';
+      popOpenedAt = performance.now();
+      t0 = nowFn();
+      frozenAt = null;
+      lastSlot = -1;
+      drawnState = null;
+      pop.showModal();
+      popClose.focus();
+      if (backPending) pushAfterBack = true;
+      else if (!histToken || stateToken() !== histToken) pushEntry();
+      if (popResizeObserver) popResizeObserver.observe(popLamp);
+      syncClock();
+      render(true);
+    }
+
+    function closePop() {
+      if (pop.open) pop.close();
+    }
+
+    // close 이벤트(✕·Esc·배경·뒤로가기 모두 여기로 온다). 비동기로 오므로 그 사이 다시 열렸으면 건드리지 않는다
+    function onPopClosed() {
+      if (pop.open) return;
+      if (popResizeObserver) popResizeObserver.disconnect();
+      syncClock();
+      pushAfterBack = false;
+      if (histToken) {
+        const onTop = stateToken() === histToken;
+        histToken = null;
+        if (onTop) {
+          backPending = true;
+          // popstate가 오지 않는 예외 상황에서도 다음 동작이 막히지 않게
+          backTimer = setTimeout(() => settleBack(true), 1000);
+          history.back();
+        }
+      }
+      // 포커스를 누른 행으로 돌려준다
+      if (popOpener && popOpener.isConnected) {
+        try {
+          popOpener.focus({ preventScroll: true });
+        } catch (e) {
+          // 포커스할 수 없는 요소면 무시
+        }
+      }
+    }
+
+    // 누른 곳이 카드 밖(= 배경)인지 좌표로 판정한다. 키보드로 만든 click(좌표 0,0)은 target이 버튼이라 제외된다
+    function isOutsidePop(e) {
+      if (e.target !== pop) return false;
+      const r = pop.getBoundingClientRect();
+      return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+    }
+
+    popClose.addEventListener('click', closePop);
+    // 배경 탭: 누른 곳과 뗀 곳이 모두 카드 밖일 때만 닫는다. 열린 직후(300ms)에 누른 것은 무시한다(행 빠른 두 번 탭)
+    pop.addEventListener('pointerdown', (e) => {
+      popPressOutside = isOutsidePop(e) && performance.now() - popOpenedAt >= POP_BACKDROP_GUARD_MS;
+    });
+    pop.addEventListener('click', (e) => {
+      if (popPressOutside && isOutsidePop(e)) closePop();
+      popPressOutside = false;
+    });
+    pop.addEventListener('close', onPopClosed);
+
+    // 탭 숨김·휴대폰 가로·움직임 줄이기 변화: 멈추거나 멈춘 칸에서 이어서 돈다
+    function onRunConditionChange() {
+      syncClock();
+      render(true);
+    }
+    document.addEventListener('visibilitychange', onRunConditionChange);
+    [landscapeQuery, reducedMotionQuery].forEach((q) => {
+      if (q.addEventListener) q.addEventListener('change', onRunConditionChange);
+      else if (q.addListener) q.addListener(onRunConditionChange);
+    });
+
     // ===== 시작 =====
     buildPage();
     drawAll();
-    // 폭 변화(창 크기·가로 안내에서 복귀·폭 360 경계의 램프 크기 변화)에 맞춰 다시 그린다. 정지 그림이므로 그 밖에는 그리지 않는다
+    // 폭 변화(창 크기·가로 안내에서 복귀·폭 360 경계의 램프 크기 변화)에 맞춰 다시 그린다
     if ('ResizeObserver' in window) {
       new ResizeObserver(drawAll).observe(document.getElementById('ledMain'));
+      // 알림창 LED 크기 변화(화면 폭에 따라 120~160px, 가로 안내에서 복귀): 열려 있을 때만 관찰
+      popResizeObserver = new ResizeObserver(() => render(true));
     } else {
-      window.addEventListener('resize', drawAll);
+      window.addEventListener('resize', () => {
+        drawAll();
+        render(true);
+      });
     }
     // 화면 배율(devicePixelRatio)이 바뀌면 선명하게 다시 그린다
     function watchPixelRatio() {
       const query = window.matchMedia('(resolution: ' + (window.devicePixelRatio || 1) + 'dppx)');
       const onChange = () => {
         if (query.removeEventListener) query.removeEventListener('change', onChange);
+        else if (query.removeListener) query.removeListener(onChange);
         drawAll();
+        render(true);
         watchPixelRatio();
       };
+      // 오래된 Safari(14 미만)는 addEventListener가 없어 addListener를 쓴다
       if (query.addEventListener) query.addEventListener('change', onChange);
+      else if (query.addListener) query.addListener(onChange);
     }
     watchPixelRatio();
+
+    // 테스트·디버그용
+    window.ledsimLedPop = {
+      // 시계 함수 바꾸기 (null이면 원래대로)
+      _setNow(fn) {
+        nowFn = typeof fn === 'function' ? fn : defaultNow;
+        render(false);
+      },
+      _state() {
+        return {
+          open: pop.open,
+          slot: lastSlot,
+          led: popLamp.dataset.led || null,
+          rafActive: rafId !== 0,
+          frozen: frozenAt !== null,
+          histToken,
+          stateToken: stateToken(),
+          backPending,
+          pushAfterBack,
+        };
+      },
+    };
   </script>
 </body>
 </html>
