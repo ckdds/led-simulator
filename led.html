@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#1b1f24" />
+<!-- 이미 어두운 화면임을 알려 브라우저 강제 다크 모드(삼성 인터넷 웹 페이지 다크 모드, Chrome auto-dark)가 색을 다시 계산하지 않게 한다 -->
+<meta name="color-scheme" content="dark" />
+<title>LED Simulator - LED 사양</title>
+<!-- 설치형 웹앱(PWA). 하위 경로 배포를 위해 모든 경로는 상대 경로 -->
+<link rel="manifest" href="./manifest.webmanifest" />
+<link rel="icon" href="./icons/icon-192.png" type="image/png" />
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<!-- black-translucent: 상태 표시줄 아래까지 화면을 쓰며, 탭 바의 env(safe-area-inset-top) 여백으로 겹침을 피한다 -->
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="반한시" />
+<!-- 탭 이동 때 흰 화면이 번쩍이지 않게 배경색을 먼저 적용한다 -->
+<style>html { background: #1b1f24; }</style>
+<!-- 공통: 토큰·탭 바·설치 배너·시트·가로 안내 / 설치 신호 수신·배너·탭 이동·서비스 워커
+     ?v= 값은 sw.js의 CACHE_VERSION과 같은 숫자로 함께 올린다(sw.js 머리 주석) -->
+<link rel="stylesheet" href="./app.css?v=6" />
+<script src="./app.js?v=6"></script>
+<style>
+  /* ===== LED 화면 토큰 (docs/design/led.md 7절, 크기는 b2497bf led-spec 기준) ===== */
+  :root {
+    --led-lamp: 44px;            /* LED canvas. 폭 < 360: 40px */
+    --led-col-gap: 10px;         /* 폭 < 360: 8px */
+    --led-row-pad-y: 14px;
+    --led-row-pad-x: 16px;       /* 폭 < 360: 12px */
+    --led-bar-h: 10px;           /* 패턴 막대 칸 높이 */
+    --led-bar-gap-top: 8px;
+    --led-phase-pad-x: 12px;
+  }
+
+  /* ===== 페이지: 세로 스크롤 허용, 탭 바는 위에 고정 ===== */
+  .page--scroll {
+    padding-bottom: max(24px, env(safe-area-inset-bottom, 0px));
+  }
+
+  .tabs--sticky {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+
+  .page--scroll .install-bar {
+    margin-top: var(--space-2);
+  }
+
+  .led__intro {
+    margin: var(--space-3) 0 0;
+    font-size: var(--fs-sm);
+    line-height: 20px;
+    color: var(--text-sub);
+    word-break: keep-all;
+    overflow-wrap: break-word;
+  }
+
+  .led__group-title {
+    margin: 20px 0 var(--space-2);
+    font-size: var(--fs-lg);
+    font-weight: 700;
+    line-height: 24px;
+    color: var(--text);
+  }
+
+  .led__group + .led__group .led__group-title {
+    margin-top: var(--space-5);
+  }
+
+  /* ===== 묶음 카드 (운전 시 / 트립 시): 행 사이 1px 구분선 ===== */
+  .led-list {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+  }
+
+  .led-list > li + li {
+    border-top: 1px solid var(--border);
+  }
+
+  /* ===== 항목 행: [LED | 이름·설명·막대·안내] ===== */
+  .led-row {
+    display: grid;
+    grid-template-columns: var(--led-lamp) minmax(0, 1fr);
+    column-gap: var(--led-col-gap);
+    align-items: start;
+    min-width: 0;
+    padding: var(--led-row-pad-y) var(--led-row-pad-x);
+  }
+
+  /* LED canvas를 이름+설명 두 줄(42px)의 가운데에 맞춘다 (44px이면 −1px, 40px이면 +1px) */
+  .led-row__lamp {
+    display: block;
+    width: var(--led-lamp);
+    height: var(--led-lamp);
+    margin-top: calc((42px - var(--led-lamp)) / 2);
+  }
+
+  .led-row__text {
+    min-width: 0;
+  }
+
+  .led-row__name {
+    margin: 0;
+    font-size: var(--fs-md);
+    font-weight: 600;
+    line-height: 22px;
+    color: var(--text);
+    word-break: keep-all;
+    overflow-wrap: break-word;
+  }
+
+  .led-row__desc,
+  .led-note,
+  .led-group__lead {
+    margin: 0;
+    font-size: var(--fs-sm);
+    font-weight: 400;
+    line-height: 20px;
+    color: var(--text-sub);
+    word-break: keep-all;
+    overflow-wrap: break-word;
+  }
+
+  .led-row__desc b,
+  .led-group__lead b {
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  /* 패턴 막대 (canvas): 8칸 = 3.2초 */
+  .led-row__bar {
+    display: block;
+    width: 100%;
+    height: var(--led-bar-h);
+    margin-top: var(--led-bar-gap-top);
+  }
+
+  /* 구분 불가 안내: 경고가 아닌 참고 정보라 보조 글자색 + 정보 아이콘 */
+  .led-note {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    margin-top: 6px;
+  }
+
+  .led-note svg {
+    flex: 0 0 auto;
+    width: 16px;
+    height: 16px;
+    margin-top: 2px;
+  }
+
+  .led-note span {
+    min-width: 0;
+  }
+
+  /* ===== 결상 · 불평형 (R/S/T상 소그룹) ===== */
+  .led-group {
+    min-width: 0;
+    padding: var(--led-row-pad-y) var(--led-row-pad-x);
+  }
+
+  .led-group .led-row__name {
+    margin-bottom: 2px;
+  }
+
+  .led-phases {
+    min-width: 0;
+    margin: 10px 0 0;
+    padding: 0 var(--led-phase-pad-x);
+    list-style: none;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+  }
+
+  .led-phases > li + li {
+    border-top: 1px solid var(--border);
+  }
+
+  .led-phases .led-row {
+    padding: 10px 0;
+  }
+
+  /* ===== 반응형 ===== */
+  @media (max-width: 359px) {
+    :root {
+      --led-lamp: 40px;
+      --led-col-gap: 8px;
+      --led-row-pad-x: 12px;
+      --led-phase-pad-x: 10px;
+    }
+  }
+</style>
+</head>
+<body>
+  <div class="page page--scroll">
+    <!-- T. 탭 바 (위에 고정. 스크립트가 있으면 location.replace로 history를 쌓지 않는다) -->
+    <nav class="tabs tabs--sticky" aria-label="화면 전환">
+      <a class="tabs__link tap" href="./thermal.html">반한시 특성</a>
+      <a class="tabs__link tap" href="./led.html" aria-current="page">LED 사양</a>
+    </nav>
+
+    <!-- I. 설치 안내 배너 (표시 조건은 app.js의 updateInstallBar) -->
+    <aside class="install-bar" id="installBar" aria-label="앱 설치 안내" hidden>
+      <img class="install-bar__icon" src="./icons/icon-192.png" alt="" width="32" height="32" />
+      <p class="install-bar__text" id="installText">홈 화면에 설치하면 오프라인에서도 바로 열려요</p>
+      <button type="button" class="install-bar__install tap" id="installBtn">설치</button>
+      <button type="button" class="install-bar__close tap" id="installClose" aria-label="설치 안내 닫기">
+        <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+          <path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+        </svg>
+      </button>
+    </aside>
+
+    <main class="led" id="ledMain">
+      <h1 class="visually-hidden">LED 사양</h1>
+      <p class="led__intro">막대 한 칸 0.4초 · 한 줄 3.2초 · 어두운 칸은 꺼짐</p>
+      <!-- 운전 시 / 트립 시 묶음은 아래 스크립트가 LED_SPEC으로 만든다 -->
+    </main>
+  </div>
+
+  <!-- 휴대폰 가로 상태 안내 (CSS로만 표시) -->
+  <div class="rotate-notice">
+    <svg class="rotate-notice__icon" viewBox="0 0 88 88" aria-hidden="true" focusable="false">
+      <rect x="30" y="14" width="28" height="48" rx="5" fill="none" stroke="currentColor" stroke-width="3" />
+      <line x1="40" y1="55" x2="48" y2="55" stroke="currentColor" stroke-width="3" stroke-linecap="round" />
+      <g class="rotate-notice__arrow" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M18 64a30 30 0 0 0 46 10" />
+        <path d="M58 70l7 4-3 7" />
+      </g>
+    </svg>
+    <p class="rotate-notice__text">세로로 돌려서 사용해 주세요</p>
+  </div>
+
+  <script>
+    // LED 사양 화면 (docs/design/led.md). 정지 그림만 보여 준다(점멸 애니메이션·시계 없음).
+    // 사양 데이터·문구·LED 색·렌즈 그리기·막대 그리기는 사용자 승인분(되돌린 커밋 b2497bf의 led-spec.js)에서 가져왔다.
+
+    // 공통 스크립트(app.js) 초기화
+    if (window.ledsimApp) window.ledsimApp.init();
+
+    // ===== 사양 데이터 (이 표가 사양의 단일 출처. 사양이 바뀌면 여기만 고친다) =====
+    const LED_SLOTS = 8; // 3.2초 = 0.4초 × 8칸
+    // 패턴 문자: G 녹색, R 적색, Y 노란색, - 꺼짐.
+    // desc·lead의 <b>…</b>는 강조 표시일 뿐 HTML로 넣지 않는다: richText()가 글자 노드와 <b> 요소로 만든다(textContent)
+    const LED_SPEC = [
+      { id: 'run', title: '운전 시', items: [
+        { name: '정상 운전', desc: '<b>녹색</b> 계속 켜짐', pattern: 'GGGGGGGG' },
+        { name: '과전류 · 결상 · 불평형 알람', desc: '<b>적색</b> 0.4초 켜짐 · 0.4초 꺼짐 반복', pattern: 'R-R-R-R-',
+          note: '세 알람은 LED 표시가 같아 LED만으로는 구분할 수 없어요' },
+        { name: '부족전류', desc: '<b>녹색</b> 0.4초 켜짐 · 0.4초 꺼짐 반복', pattern: 'G-G-G-G-' },
+      ]},
+      { id: 'trip', title: '트립 시', items: [
+        { name: '과전류', desc: '<b>적색</b> 계속 켜짐', pattern: 'RRRRRRRR' },
+        { name: '구속', desc: '<b>노란색</b> 계속 켜짐', pattern: 'YYYYYYYY' },
+        { group: '결상 · 불평형',
+          lead: '<b>녹색 횟수</b>로 상을 구분해요 (1회 R · 2회 S · 3회 T)',
+          note: '결상과 불평형은 LED로 구분되지 않아요',
+          items: [
+            { name: 'R상', desc: '3.2초마다 <b>녹색 1회</b> · 나머지 적색', pattern: 'GRRRRRRR' },
+            { name: 'S상', desc: '3.2초마다 <b>녹색 2회</b> · 나머지 적색', pattern: 'GRGRRRRR' },
+            { name: 'T상', desc: '3.2초마다 <b>녹색 3회</b> · 나머지 적색', pattern: 'GRGRGRRR' },
+          ]},
+        { name: '역상', desc: '<b>적색</b> 0.4초 · <b>녹색</b> 0.4초 번갈아 (꺼짐 없음)', pattern: 'RGRGRGRG' },
+      ]},
+    ];
+
+    // ===== canvas 전용 색·기하 (b2497bf 승인 값) =====
+    // 삼성 인터넷 다크 모드는 canvas 밖의 색(CSS·SVG·이미지)을 바꾸므로 LED·막대는 canvas로만 그린다.
+    const LED_COLORS = {
+      R: { hi: '#ffb3b3', core: '#ff3b3b', edge: '#c41a1a', glow: 'rgba(255,59,59,0.45)', glowClear: 'rgba(255,59,59,0)' },
+      G: { hi: '#b6ffc9', core: '#2fdc5f', edge: '#179a3c', glow: 'rgba(47,220,95,0.45)', glowClear: 'rgba(47,220,95,0)' },
+      Y: { hi: '#fff2b0', core: '#ffd21f', edge: '#c99a00', glow: 'rgba(255,210,31,0.45)', glowClear: 'rgba(255,210,31,0)' },
+    };
+    const BAR_COLORS = { R: '#ff3b3b', G: '#2fdc5f', Y: '#ffd21f', '-': '#2b3038' };
+    // 꺼짐 칸 테두리: 카드 배경(#20242b) 위에서 꺼짐 칸 모양이 보이도록 (b2497bf 꺼짐 렌즈 테두리와 같은 색)
+    const BAR_OFF_LINE = '#454c56';
+    const BAR = { cellH: 10, gap: 2, radius: 2 };
+    const LED_GEOM = { size: 44, lensR: 13, glowInnerR: 11, glowR: 22 };
+    const LED_GEOM_COMPACT = { size: 40, lensR: 12, glowInnerR: 10, glowR: 20 }; // 폭 < 360
+    // 렌즈 하이라이트 중심: 44px 기준 (18, 17) = 중심에서 (−4, −5)
+    const HI_DX = -4;
+    const HI_DY = -5;
+    // 두 색 LED(결상·불평형, 역상): 왼쪽 반 적색, 오른쪽 반 녹색, 가운데 투명 틈
+    const LAMP_ORDER = ['R', 'Y', 'G'];
+    const LAMP_SPLIT_GAP = 1.5;
+
+    const ICON_INFO = '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">'
+      + '<circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.5"/>'
+      + '<path d="M8 7.3v4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>'
+      + '<circle cx="8" cy="4.9" r="0.95" fill="currentColor"/></svg>';
+
+    // ===== 사양 검증 =====
+    const PATTERN_RE = new RegExp('^[GRY-]{' + LED_SLOTS + '}$');
+    function checkPattern(item) {
+      if (!PATTERN_RE.test(item.pattern)) {
+        console.error('[led] 패턴은 G/R/Y/- 글자 ' + LED_SLOTS + '개여야 합니다: ' + item.name + ' "' + item.pattern + '"');
+      }
+    }
+
+    // 패턴에 쓰인 켜짐 색 (램프에 칠할 색). 순서는 왼쪽부터 적 → 노 → 녹
+    function lampColors(pattern) {
+      return LAMP_ORDER.filter((c) => pattern.includes(c));
+    }
+
+    // ===== DOM =====
+    function el(tag, className) {
+      const node = document.createElement(tag);
+      if (className) node.className = className;
+      return node;
+    }
+
+    // "<b>녹색</b> 계속 켜짐" → 글자 노드 + <b> 요소. 그 밖의 꺾쇠 글자는 HTML로 해석하지 않고 글자 그대로 넣는다
+    function richText(tag, className, markup) {
+      const node = el(tag, className);
+      String(markup).split(/<b>(.*?)<\/b>/).forEach((part, i) => {
+        if (!part) return;
+        if (i % 2 === 1) {
+          const b = document.createElement('b');
+          b.textContent = part;
+          node.appendChild(b);
+        } else {
+          node.appendChild(document.createTextNode(part));
+        }
+      });
+      return node;
+    }
+
+    // 구분 불가 안내: 정보 아이콘(고정 SVG) + 문구(textContent)
+    function noteEl(text) {
+      const p = el('p', 'led-note');
+      p.insertAdjacentHTML('afterbegin', ICON_INFO);
+      const span = el('span');
+      span.textContent = text;
+      p.appendChild(span);
+      return p;
+    }
+
+    // 행 하나: [LED canvas | 이름(h3/h4) · 설명 · 막대 canvas · 안내]
+    function buildRow(item, headingTag) {
+      checkPattern(item);
+      const row = el('div', 'led-row');
+      const lamp = el('canvas', 'led-row__lamp');
+      lamp.setAttribute('aria-hidden', 'true');
+      lamp.dataset.lamp = lampColors(item.pattern).join('');
+      const text = el('div', 'led-row__text');
+      const name = el(headingTag, 'led-row__name');
+      name.textContent = item.name;
+      const desc = richText('p', 'led-row__desc', item.desc);
+      const bar = el('canvas', 'led-row__bar');
+      bar.setAttribute('aria-hidden', 'true');
+      bar.dataset.pattern = item.pattern;
+      text.append(name, desc, bar);
+      if (item.note) text.appendChild(noteEl(item.note));
+      row.append(lamp, text);
+      return row;
+    }
+
+    function buildPage() {
+      const main = document.getElementById('ledMain');
+      for (const group of LED_SPEC) {
+        const headingId = 'ledGroup-' + group.id;
+        const section = el('section', 'led__group');
+        section.setAttribute('aria-labelledby', headingId);
+        const h2 = el('h2', 'led__group-title');
+        h2.id = headingId;
+        h2.textContent = group.title;
+        const ul = el('ul', 'led-list');
+        // list-style: none인 목록을 iOS VoiceOver가 목록으로 읽도록
+        ul.setAttribute('role', 'list');
+        ul.setAttribute('aria-labelledby', headingId);
+        for (const item of group.items) {
+          const li = el('li');
+          if (item.items) {
+            // 소그룹: 제목 + 안내 2문장 + R/S/T상 행 카드
+            const subId = 'ledSub-' + group.id;
+            li.className = 'led-group';
+            const h3 = el('h3', 'led-row__name');
+            h3.id = subId;
+            h3.textContent = item.group;
+            const phases = el('ul', 'led-phases');
+            phases.setAttribute('role', 'list');
+            phases.setAttribute('aria-labelledby', subId);
+            for (const sub of item.items) {
+              const subLi = el('li');
+              subLi.appendChild(buildRow(sub, 'h4'));
+              phases.appendChild(subLi);
+            }
+            li.append(h3, richText('p', 'led-group__lead', item.lead), noteEl(item.note), phases);
+          } else {
+            li.appendChild(buildRow(item, 'h3'));
+          }
+          ul.appendChild(li);
+        }
+        section.append(h2, ul);
+        main.appendChild(section);
+      }
+    }
+
+    // ===== canvas 그리기 =====
+
+    // canvas의 CSS 크기에 맞춰 화소 크기(devicePixelRatio 반영)를 정하고 CSS px 단위로 그릴 수 있게 한다.
+    // 보이지 않으면(가로 안내로 숨김 등) null
+    function fitCanvas(canvas) {
+      const rect = canvas.getBoundingClientRect();
+      const w = rect.width;
+      const h = rect.height;
+      if (!w || !h) return null;
+      const dpr = window.devicePixelRatio || 1;
+      const pw = Math.max(1, Math.round(w * dpr));
+      const ph = Math.max(1, Math.round(h * dpr));
+      if (canvas.width !== pw) canvas.width = pw;
+      if (canvas.height !== ph) canvas.height = ph;
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, pw, ph);
+      ctx.setTransform(pw / w, 0, 0, ph / h, 0, 0);
+      return { ctx, w, h };
+    }
+
+    // 둥근 사각형 경로 (오래된 Safari에 ctx.roundRect가 없어 직접 만든다)
+    function roundRectPath(ctx, x, y, w, h, r) {
+      const rr = Math.max(0, Math.min(r, w / 2, h / 2));
+      ctx.beginPath();
+      ctx.moveTo(x + rr, y);
+      ctx.arcTo(x + w, y, x + w, y + h, rr);
+      ctx.arcTo(x + w, y + h, x, y + h, rr);
+      ctx.arcTo(x, y + h, x, y, rr);
+      ctx.arcTo(x, y, x + w, y, rr);
+      ctx.closePath();
+    }
+
+    function circle(ctx, x, y, r) {
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+    }
+
+    // 켜진 LED 한 개: 발광 → 렌즈 → 가장자리 (b2497bf drawLed의 켜짐 그림)
+    function paintLitLed(ctx, geom, c, hx, hy, col) {
+      const glow = ctx.createRadialGradient(c, c, geom.glowInnerR, c, c, geom.glowR);
+      glow.addColorStop(0, col.glow);
+      glow.addColorStop(1, col.glowClear);
+      circle(ctx, c, c, geom.glowR);
+      ctx.fillStyle = glow;
+      ctx.fill();
+
+      const lens = ctx.createRadialGradient(hx, hy, 1, c, c, geom.lensR);
+      lens.addColorStop(0, col.hi);
+      lens.addColorStop(0.55, col.core);
+      lens.addColorStop(1, col.edge);
+      circle(ctx, c, c, geom.lensR);
+      ctx.fillStyle = lens;
+      ctx.fill();
+
+      circle(ctx, c, c, geom.lensR - 0.5);
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = col.edge;
+      ctx.stroke();
+    }
+
+    // LED 램프: 한 색이면 그 색으로 켜진 LED, 두 색이면 왼쪽·오른쪽 반씩 나눠 그리고 가운데를 투명하게 비운다
+    function drawLamp(canvas) {
+      const fit = fitCanvas(canvas);
+      if (!fit) return;
+      const { ctx, w } = fit;
+      const geom = w < LED_GEOM.size - 1 ? LED_GEOM_COMPACT : LED_GEOM;
+      const s = w / geom.size;
+      ctx.scale(s, s);
+      const c = geom.size / 2;
+      const k = geom.size / LED_GEOM.size;
+      const hx = c + HI_DX * k;
+      const hy = c + HI_DY * k;
+      const colors = (canvas.dataset.lamp || '').split('').filter((x) => LED_COLORS[x]);
+      if (!colors.length) return;
+      if (colors.length === 1) {
+        paintLitLed(ctx, geom, c, hx, hy, LED_COLORS[colors[0]]);
+        return;
+      }
+      const part = geom.size / colors.length;
+      colors.forEach((key, i) => {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(i * part, 0, part, geom.size);
+        ctx.clip();
+        paintLitLed(ctx, geom, c, hx, hy, LED_COLORS[key]);
+        ctx.restore();
+      });
+      ctx.save();
+      ctx.globalCompositeOperation = 'destination-out';
+      for (let i = 1; i < colors.length; i++) {
+        ctx.fillRect(i * part - LAMP_SPLIT_GAP / 2, 0, LAMP_SPLIT_GAP, geom.size);
+      }
+      ctx.restore();
+    }
+
+    // 패턴 막대: 8칸(칸 사이 2px, 높이 10, 모서리 2). 꺼짐 칸은 어두운 칸 + 1px 테두리 (b2497bf drawBar, 지금 칸 표시 없음)
+    function drawBar(canvas) {
+      const fit = fitCanvas(canvas);
+      if (!fit) return;
+      const { ctx, w } = fit;
+      const pattern = canvas.dataset.pattern || '';
+      const cellW = (w - BAR.gap * (LED_SLOTS - 1)) / LED_SLOTS;
+      for (let i = 0; i < LED_SLOTS; i++) {
+        const st = BAR_COLORS[pattern[i]] ? pattern[i] : '-';
+        const x = i * (cellW + BAR.gap);
+        roundRectPath(ctx, x, 0, cellW, BAR.cellH, BAR.radius);
+        ctx.fillStyle = BAR_COLORS[st];
+        ctx.fill();
+        if (st === '-') {
+          roundRectPath(ctx, x + 0.5, 0.5, cellW - 1, BAR.cellH - 1, BAR.radius - 0.5);
+          ctx.lineWidth = 1;
+          ctx.strokeStyle = BAR_OFF_LINE;
+          ctx.stroke();
+        }
+      }
+    }
+
+    function drawAll() {
+      document.querySelectorAll('canvas[data-lamp]').forEach(drawLamp);
+      document.querySelectorAll('canvas[data-pattern]').forEach(drawBar);
+    }
+
+    // ===== 시작 =====
+    buildPage();
+    drawAll();
+    // 폭 변화(창 크기·가로 안내에서 복귀·폭 360 경계의 램프 크기 변화)에 맞춰 다시 그린다. 정지 그림이므로 그 밖에는 그리지 않는다
+    if ('ResizeObserver' in window) {
+      new ResizeObserver(drawAll).observe(document.getElementById('ledMain'));
+    } else {
+      window.addEventListener('resize', drawAll);
+    }
+    // 화면 배율(devicePixelRatio)이 바뀌면 선명하게 다시 그린다
+    function watchPixelRatio() {
+      const query = window.matchMedia('(resolution: ' + (window.devicePixelRatio || 1) + 'dppx)');
+      const onChange = () => {
+        if (query.removeEventListener) query.removeEventListener('change', onChange);
+        drawAll();
+        watchPixelRatio();
+      };
+      if (query.addEventListener) query.addEventListener('change', onChange);
+    }
+    watchPixelRatio();
+  </script>
+</body>
+</html>

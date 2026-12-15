@@ -1,0 +1,543 @@
+/* LED Simulator 공통 스타일 (thermal.html · led.html)
+   - 토큰, 기본 규칙, 탭 바, 설치 안내 배너, 하단 시트(.sheet), 설치 방법 안내, 휴대폰 가로 안내
+   - 기준: docs/design/thermal.md 6절·15절, docs/design/led.md
+   - 이 파일을 바꿔 배포하면 sw.js의 CACHE_VERSION과 두 HTML의 ?v= 값을 함께 올린다(cache-first로 제공됨). */
+
+/* 삼성 인터넷의 "웹 페이지 다크 모드"는 color-scheme 선언만으로는 색 변환을 멈추지 않고,
+   페이지에 prefers-color-scheme: dark 규칙(자체 다크 테마)이 있을 때만 페이지 색을 그대로 쓴다.
+   이 앱은 항상 어두운 테마이므로 같은 값을 다시 선언하는 규칙을 둔다. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bg: #1b1f24;
+  }
+}
+
+/* ===== 디자인 토큰 (thermal.md 6절 + 15.8절) ===== */
+:root {
+  /* 어두운 화면 전용: 강제 다크 모드 색 변환을 막고 폼 컨트롤·스크롤바도 어두운 기본값을 쓴다 */
+  color-scheme: dark;
+  /* 색 - 바탕 */
+  --bg: #1b1f24;
+  --surface: #20242b;
+  --surface-2: #2b3038;
+  --surface-pressed: #353b45;
+  --border: #333941;
+  --border-strong: #454c56;
+  --grid-minor: #282d34;
+  --axis: #6b7480;
+  --backdrop: rgba(0, 0, 0, 0.55);
+
+  /* 색 - 글자/의미 */
+  --text: #e8ecf1;
+  --text-sub: #9aa4b2;
+  --accent: #4da3ff;
+  --accent-pressed: #3b8fe6;
+  --on-accent: #0b1620;
+  --cold: #4da3ff;
+  --hot: #ff5a5a;
+  --warn: #ffb547;
+  --accent-soft: rgba(77, 163, 255, 0.16);
+  --accent-halo: rgba(77, 163, 255, 0.25);
+
+  /* 글자 */
+  --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR",
+          "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --fs-sm: 14px;
+  --fs-md: 16px;
+  --fs-lg: 18px;
+  --fs-xl: 20px;
+  --fs-alt: 24px;
+  --fs-num: 32px;
+  --fs-num-compact: 28px;
+
+  /* 간격 */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --page-pad: 12px;
+  --layout-gap: 8px;           /* 작음 단계 6px */
+
+  /* 모서리 */
+  --radius-sm: 10px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-pill: 999px;
+
+  /* 크기 */
+  --tap-min: 44px;
+  --content-max: 560px;
+
+  /* 탭 바 */
+  --tabbar-h: 48px;            /* 작음 단계 44px */
+  --tab-indicator: 3px;
+  --tab-indicator-inset: 16px;
+
+  /* 설치 배너 */
+  --banner-h: 56px;            /* 작음 단계 48px */
+  --banner-pad-y: 5px;         /* 버튼 44 + 테두리 2 + 패딩 = 배너 높이. 작음 단계 1px */
+
+  /* 움직임 */
+  --dur-press: 80ms;
+  --dur-sheet: 200ms;
+}
+
+/* ===== 기본 ===== */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  background: var(--bg);
+  /* 당겨서 새로고침·화면 튕김을 막는다 */
+  overscroll-behavior: none;
+}
+
+body {
+  margin: 0;
+  overscroll-behavior: none;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: var(--fs-md);
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  margin: 0;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* 누를 수 있는 요소 공통 */
+.tap {
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  cursor: pointer;
+}
+
+/* 화면에는 보이지 않고 스크린리더만 읽는 글자 (페이지 제목 <h1>) */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ===== 페이지 틀: 콘텐츠 최대 560px 가운데 ===== */
+.page {
+  width: 100%;
+  max-width: calc(var(--content-max) + 2 * var(--page-pad));
+  margin: 0 auto;
+  padding: 0 var(--page-pad);
+}
+
+/* ===== 탭 바 (thermal.md 15.4.1) ===== */
+.tabs {
+  display: grid;
+  flex: 0 0 auto;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  height: calc(var(--tabbar-h) + env(safe-area-inset-top, 0px));
+  padding-top: env(safe-area-inset-top, 0px);
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+}
+
+.tabs__link {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  height: 100%;
+  font-size: var(--fs-md);
+  font-weight: 500;
+  color: var(--text-sub);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+/* 현재 표시 막대: 기본 탭도 투명 막대를 둬서 높이가 흔들리지 않게 한다.
+   CSS 테두리로 그린다(삼성 다크 모드에서 색이 바뀌어도 막대의 "있음"과 글자 굵기로 뜻이 전달됨) */
+.tabs__link::after {
+  content: "";
+  position: absolute;
+  left: var(--tab-indicator-inset);
+  right: var(--tab-indicator-inset);
+  bottom: 0;
+  border-bottom: var(--tab-indicator) solid transparent;
+}
+
+.tabs__link[aria-current="page"] {
+  font-weight: 700;
+  color: var(--text);
+}
+
+.tabs__link[aria-current="page"]::after {
+  border-bottom-color: var(--accent);
+}
+
+.tabs__link:active {
+  background: var(--surface-2);
+}
+
+.tabs__link[aria-current="page"]:active {
+  background: none;
+}
+
+/* 바깥으로 나가면 화면 위 끝에서 잘리므로 안쪽에 그린다 */
+.tabs__link:focus-visible {
+  outline-offset: -2px;
+}
+
+/* ===== 설치 안내 배너 (thermal.md 11·12절, 15.4.2: 탭 바 바로 아래) ===== */
+.install-bar {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--banner-h);
+  padding: var(--banner-pad-y) 2px var(--banner-pad-y) var(--space-3);
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+}
+
+.install-bar[hidden] {
+  display: none;
+}
+
+.install-bar__icon {
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+}
+
+.install-bar__text {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--fs-sm);
+  line-height: 18px;
+  color: var(--text);
+}
+
+.install-bar__install {
+  flex: 0 0 auto;
+  height: var(--tap-min);
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 15px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.install-bar__install:active {
+  background: var(--accent-pressed);
+}
+
+/* 앱 안 브라우저(12절): 문구와 버튼이 길어 아이콘을 빼고 글자 폭을 넓힌다. 낱말 중간에서 줄바꿈하지 않는다 */
+.install-bar--inapp .install-bar__icon {
+  display: none;
+}
+
+.install-bar--inapp .install-bar__text {
+  word-break: keep-all;
+}
+
+.install-bar__close {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: var(--tap-min);
+  height: var(--tap-min);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--text-sub);
+}
+
+.install-bar__close:active {
+  background: var(--surface-pressed);
+}
+
+.install-bar__close svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* ===== 하단 시트 (정격 전류·설치 방법 안내 공통 모양, thermal.md 3.7) ===== */
+.sheet {
+  width: 100%;
+  max-width: 480px;
+  max-height: 85vh;
+  max-height: 85dvh;
+  margin: auto auto 0;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--surface);
+  color: var(--text);
+  border: 0;
+  border-top: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+}
+
+.sheet[open] {
+  animation: sheet-in var(--dur-sheet) ease-out;
+}
+
+.sheet::backdrop {
+  background: rgba(0, 0, 0, 0.55);
+}
+
+@keyframes sheet-in {
+  from { transform: translateY(100%); }
+  to { transform: none; }
+}
+
+.sheet__inner {
+  padding: 0 var(--space-4) max(var(--space-4), env(safe-area-inset-bottom, 0px));
+}
+
+.sheet__handle {
+  display: flex;
+  justify-content: center;
+  height: 20px;
+  padding-top: var(--space-2);
+}
+
+.sheet__handle::before {
+  content: "";
+  width: 36px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--border-strong);
+}
+
+.sheet__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: 52px;
+}
+
+.sheet__title {
+  margin: 0;
+  font-size: var(--fs-lg);
+  font-weight: 700;
+}
+
+.sheet__close {
+  display: grid;
+  place-items: center;
+  width: var(--tap-min);
+  height: var(--tap-min);
+  margin-right: -10px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--text-sub);
+}
+
+.sheet__close:active {
+  background: var(--surface-pressed);
+}
+
+.sheet__close svg {
+  width: 20px;
+  height: 20px;
+}
+
+.sheet__done {
+  display: block;
+  width: 100%;
+  height: 48px;
+  margin-top: var(--space-4);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: var(--fs-md);
+  font-weight: 700;
+}
+
+.sheet__done:active {
+  background: var(--accent-pressed);
+}
+
+/* ===== 설치 방법 안내 시트 내용 (.sheet 모양 재사용) ===== */
+.guide {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.guide[hidden] {
+  display: none;
+}
+
+.guide__step {
+  display: grid;
+  grid-template-columns: 24px 44px minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 52px;
+  padding: var(--space-2) var(--space-3);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+.guide__num {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--text-sub);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+}
+
+.guide__icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 36px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--accent);
+}
+
+.guide__icon svg {
+  width: 24px;
+  height: 24px;
+}
+
+.guide__icon--text {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.guide__text {
+  font-size: var(--fs-md);
+  line-height: 1.35;
+  color: var(--text);
+}
+
+.guide__hint {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--fs-sm);
+  color: var(--text-sub);
+}
+
+/* ===== 휴대폰 가로 안내 (기본은 숨김) ===== */
+.rotate-notice {
+  display: none;
+}
+
+/* ===== 반응형 (공통) ===== */
+@media (max-width: 359px) {
+  :root {
+    --page-pad: 8px;
+  }
+}
+
+/* 작음 단계: 보이는 높이 600px 미만 (예: iPhone SE Safari 375×553) */
+@media (max-height: 599px) {
+  :root {
+    --tabbar-h: 44px;
+    --layout-gap: 6px;
+    --banner-h: 48px;
+    --banner-pad-y: 1px;
+  }
+}
+
+@media (min-width: 600px) {
+  :root {
+    --page-pad: 24px;
+  }
+}
+
+/* 휴대폰 가로: 본문 대신 "세로로 돌려 주세요" 안내 (PC·태블릿은 높이 500px 초과라 해당 없음) */
+@media (orientation: landscape) and (max-height: 500px) {
+  /* 화면별 .page--* 규칙(display: flex 등)보다 우선하도록 body를 붙인다 */
+  body .page {
+    display: none;
+  }
+
+  .sheet[open],
+  .sheet::backdrop {
+    display: none;
+  }
+
+  .rotate-notice {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 20px;
+    padding: max(16px, env(safe-area-inset-top, 0px)) max(24px, env(safe-area-inset-right, 0px))
+             max(16px, env(safe-area-inset-bottom, 0px)) max(24px, env(safe-area-inset-left, 0px));
+    background: var(--bg);
+    color: var(--text);
+    text-align: center;
+  }
+
+  .rotate-notice__icon {
+    width: 88px;
+    height: 88px;
+    color: var(--text-sub);
+  }
+
+  .rotate-notice__arrow {
+    color: var(--accent);
+  }
+
+  .rotate-notice__text {
+    margin: 0;
+    font-size: var(--fs-alt);
+    font-weight: 700;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet[open] {
+    animation: none;
+  }
+}
